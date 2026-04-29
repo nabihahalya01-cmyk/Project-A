@@ -1,17 +1,27 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Prerequisites
+
+Before you begin, ensure you have **Node.js version 22** installed. You can check your current Node.js version by running:
+
+```bash
+node -v
+```
+
+*(Optional: We recommend using [NVM](https://github.com/nvm-sh/nvm) to easily manage your Node.js versions).*
+
 ## Getting Started
 
-First, run the development server:
+First, install the required dependencies:
+
+```bash
+npm install
+```
+
+Then, run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
