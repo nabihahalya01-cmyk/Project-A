@@ -1,7 +1,20 @@
 package initializers
 
-import "backend/models"
+import (
+	"backend/models"
+	"log"
+)
 
 func SyncDatabase() {
-	DB.AutoMigrate(&models.User{})
+	err := DB.AutoMigrate(
+		&models.Permission{},
+		&models.Role{},
+		&models.User{},
+	)
+
+	if err != nil {
+		log.Fatal("Gagal melakukan sinkronisasi database: ", err)
+	} else {
+		log.Println("Database berhasil disinkronisasi!")
+	}
 }

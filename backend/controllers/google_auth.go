@@ -9,7 +9,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/oauth2" // Pastikan ini di-import
+	"golang.org/x/oauth2"
 )
 
 func GoogleLogin(c *gin.Context) {

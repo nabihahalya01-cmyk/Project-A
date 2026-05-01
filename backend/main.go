@@ -15,7 +15,12 @@ func init() {
 	initializers.LoadEnvVariables()
 	initializers.InitGoogleConfig()
 	initializers.ConnectToDb()
-	initializers.SyncDatabase()
+
+	// ==========================================
+	// AREA MIGRATE & SEEDER (Comment Jika Tidak Digunakan)
+	// ==========================================	
+	// initializers.SyncDatabase()
+	// seeders.RunSeeder(initializers.DB)
 }
 
 func main() {
