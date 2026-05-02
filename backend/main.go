@@ -15,6 +15,7 @@ func init() {
 	initializers.LoadEnvVariables()
 	initializers.InitGoogleConfig()
 	initializers.ConnectToDb()
+	initializers.InitCron()
 
 	// ==========================================
 	// AREA MIGRATE & SEEDER (Comment Jika Tidak Digunakan)
@@ -36,24 +37,36 @@ func main() {
         MaxAge:           12 * time.Hour,
     }))
 
-	router.GET("/ping", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-		"message": "pong",
+	// Pastikan package controllers sudah di-import
+
+	api := router.Group("/api")
+	{
+		router.GET("/ping", func(c *gin.Context) {
+			c.JSON(200, gin.H{
+			"message": "pong",
+			})
 		})
-	})
 
-	router.GET("/validate", middleware.RequireAuth, controllers.Validate)
+		router.GET("/validate", middleware.RequireAuth, controllers.Validate)
 
-	router.POST("/signup", controllers.SignUp)
+		router.POST("/signup", controllers.SignUp)
 
-	router.POST("/login", controllers.Login)
+		router.POST("/login", controllers.Login)
 
-	router.POST("/refresh", controllers.RefreshToken)
+		router.POST("/refresh", controllers.RefreshToken)
 
-	// Endpoint ini dipanggil oleh tombol "Login with Google" di Next.js
-	router.GET("/auth/google/login", controllers.GoogleLogin)
-	// Endpoint ini dipanggil otomatis oleh Google setelah user memilih akun
-	router.GET("/auth/google/callback", controllers.GoogleCallback)
+		// Endpoint ini dipanggil oleh tombol "Login with Google" di Next.js
+		router.GET("/auth/google/login", controllers.GoogleLogin)
+		// Endpoint ini dipanggil otomatis oleh Google setelah user memilih akun
+		router.GET("/auth/google/callback", controllers.GoogleCallback)
+		
+		// Route untuk Venue (Bisa diakses tanpa login JWT)
+		api.GET("/venues", controllers.GetVenues)
+		api.GET("/venues/:id", controllers.GetVenueDetail)
+		api.GET("/venues/:id/slots", controllers.GetAvailableSlots)
+
+		api.GET("/payment-methods", controllers.GetActivePaymentMethods)
+	}
 
 	router.Run()
 }

@@ -1,5 +1,11 @@
 package models
 
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
 type User struct {
 	ID           uint   `gorm:"primaryKey"`
 	Email        string `gorm:"uniqueIndex;not null"`
@@ -13,6 +19,14 @@ type User struct {
 	Role   Role
 
 	Permissions []Permission `gorm:"many2many:model_has_permissions;"`
+
+	OwnerProfile    *Owner    `gorm:"foreignKey:UserID"`
+	CustomerProfile *Customer `gorm:"foreignKey:UserID"`
+	Bookings        []Booking `gorm:"foreignKey:UserID"`
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
 func (u *User) HasPermission(permissionName string) bool {
