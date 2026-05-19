@@ -3,7 +3,6 @@ package controllers
 import (
 	"backend/initializers"
 	"backend/models"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -35,12 +34,18 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 		return availableSlots // Kosong (Tutup)
 	}
 
-	// 2. Ambil Booking
+	// 2. Ambil Booking + BookingSlots
 	var bookings []models.Booking
-	initializers.DB.Where(
-		"court_id = ? AND schedule_date = ? AND status IN ?",
-		courtID, targetDate.Format("2006-01-02"), []string{"PENDING", "PAID", "COMPLETED"},
-	).Find(&bookings)
+
+	initializers.DB.
+		Preload("BookingSlots").
+		Where(
+			"court_id = ? AND schedule_date = ? AND status IN ?",
+			courtID,
+			targetDate.Format("2006-01-02"),
+			[]string{"PENDING", "PAID", "COMPLETED"},
+		).
+		Find(&bookings)
 
 	// 3. Kalkulasi Slot
 	openHour, _ := time.Parse("15:04", opTime.OpenTime)
@@ -52,20 +57,10 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 
 		// Cek apakah slotStr ini ada di dalam daftar booking
 		for _, b := range bookings {
-			var bookedJam []string
-			
-			// Ubah string JSON '["08:00", "09:00"]' kembali menjadi array Golang
-			err := json.Unmarshal([]byte(b.Slots), &bookedJam)
-			if err != nil {
-				continue // abaikan jika error parse
-			}
-
-			// Cek setiap jam di dalam array yang sudah dibooking
-			for _, jam := range bookedJam {
-				// MENGGUNAKAN VARIABEL JAM: Cek apakah jam ini sama dengan slot yang sedang dievaluasi
-				if jam == slotStr {
+			for _, bookingSlot := range b.BookingSlots {
+				if bookingSlot.StartTime.Format("15:04") == slotStr {
 					isBooked = true
-					break // Langsung keluar dari loop karena sudah ketahuan bentrok
+					break
 				}
 			}
 
@@ -88,7 +83,7 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 			availableSlots = append(availableSlots, slotStr)
 		}
 	}
-	
+
 	return availableSlots
 }
 
@@ -96,7 +91,7 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 func GetAvailableSlots(c *gin.Context) {
 	venueID := c.Param("id")
 	courtID := c.Query("court_id")
-	dateStr := c.Query("date") 
+	dateStr := c.Query("date")
 
 	parsedDate, err := time.Parse("2006-01-02", dateStr)
 	if err != nil {
@@ -156,17 +151,17 @@ func GetVenueDetail(c *gin.Context) {
 
 	// Buat custom response structure agar bisa menampung defaultSlots
 	response := gin.H{
-		"ID":               venue.ID,
-		"Name":             venue.Name,
-		"Price":            venue.Price,
-		"Rating":           venue.Rating,
-		"Description":      venue.Description,
-		"Address":          venue.Address,
-		"Photos":           venue.Photos,
-		"Facilities":       venue.Facilities,
-		"Policies":         venue.Policies,
-		"Courts":           venue.Courts,
-		"DefaultSlots":     defaultSlots, // <--- INI TAMBAHANNYA
+		"ID":           venue.ID,
+		"Name":         venue.Name,
+		"Price":        venue.Price,
+		"Rating":       venue.Rating,
+		"Description":  venue.Description,
+		"Address":      venue.Address,
+		"Photos":       venue.Photos,
+		"Facilities":   venue.Facilities,
+		"Policies":     venue.Policies,
+		"Courts":       venue.Courts,
+		"DefaultSlots": defaultSlots, // <--- INI TAMBAHANNYA
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -181,7 +176,7 @@ func GetVenues(c *gin.Context) {
 
 	err := initializers.DB.
 		Preload("Address").
-		Preload("Photos"). 
+		Preload("Photos").
 		Find(&venues).Error
 
 	if err != nil {

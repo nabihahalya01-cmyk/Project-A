@@ -1,10 +1,18 @@
 package models
 
-// Icon digunakan bersama oleh Facility dan Policy
+import "time"
+
 type Icon struct {
-	ID   uint   `gorm:"primaryKey"`
-	Name string `gorm:"size:100;not null"` // Contoh: "wifi-icon", "parking-icon"
-	Link string `gorm:"type:text;not null"` // URL Icon dari Cloudinary/Lucide
+	ID uint `gorm:"primaryKey"`
+
+	Key string `gorm:"uniqueIndex;not null"`
+
+	WebName     *string
+	AndroidName *string
+	IOSName     *string
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Facility struct {

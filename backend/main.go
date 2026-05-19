@@ -3,6 +3,7 @@ package main
 import (
 	"backend/controllers"
 	"backend/initializers"
+	"backend/seeders"
 	"backend/middleware"
 	"time"
 
@@ -20,8 +21,8 @@ func init() {
 	// ==========================================
 	// AREA MIGRATE & SEEDER (Comment Jika Tidak Digunakan)
 	// ==========================================	
-	// initializers.SyncDatabase()
-	// seeders.RunSeeder(initializers.DB)
+	initializers.SyncDatabase()
+	seeders.RunSeeder(initializers.DB) 
 }
 
 func main() {

@@ -8,18 +8,24 @@ import (
 )
 
 type Comment struct {
-	ID        uint           `gorm:"primaryKey"`
-	UserID    uint           `gorm:"not null;index"` // Siapa yang komen
-	VenueID   uint           `gorm:"not null;index"` // Lapangan mana
-	
+	ID      uint `gorm:"primaryKey"`
+	UserID  uint `gorm:"not null;index"` // Siapa yang komen
+	VenueID uint `gorm:"not null;index"` // Lapangan mana
+
 	// Validasi: 1 Booking hanya boleh 1 kali Review.
 	// Ini mencegah spam rating dari user yang sama.
-	BookingID uint           `gorm:"uniqueIndex;not null"` 
-	
-	Text      string         `gorm:"type:text"`
-	Rating    float32        `gorm:"not null"` // Skala 1 - 5
-	
-	Photos    []PhotoComment `gorm:"foreignKey:CommentID"`
+	BookingID uint `gorm:"uniqueIndex;not null"`
+
+	Text   string  `gorm:"type:text"`
+	Rating float32 `gorm:"not null"` // Skala 1 - 5
+
+	Photos []PhotoComment `gorm:"foreignKey:CommentID"`
+	User   User           `gorm:"foreignKey:UserID"`
+
+	IsVisible    bool `gorm:"default:true"`
+	OwnerReply   *string
+	OwnerReplyAt *time.Time
+
 	CreatedAt time.Time
 }
 

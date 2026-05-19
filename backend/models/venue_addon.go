@@ -6,7 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type OtherVenue struct {
+type VenueAddon struct {
 	ID               uint           `gorm:"primaryKey"`
 	VenueID          uint           `gorm:"not null;index"` // Milik venue mana
 	Name             string         `gorm:"size:255;not null"`

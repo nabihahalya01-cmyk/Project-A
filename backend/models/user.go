@@ -14,6 +14,9 @@ type User struct {
 	Phone        *string
 	GoogleID     string `gorm:"uniqueIndex"`
 	RefreshToken string
+	Avatar *string
+	IsActive bool `gorm:"default:true"`
+	EmailVerifiedAt *time.Time
 
 	RoleID uint `gorm:"not null"`
 	Role   Role

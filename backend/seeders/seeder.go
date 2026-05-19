@@ -118,91 +118,315 @@ func seedUsers(db *gorm.DB) {
 
 
 func seedVenue(db *gorm.DB) {
-	// 1. Ambil data User yang role-nya "owner"
+
+	// =========================================================
+	// USER OWNER
+	// =========================================================
 	var ownerUser models.User
-	if err := db.Where("email = ?", "owner@example.com").First(&ownerUser).Error; err != nil {
+
+	if err := db.Where("email = ?", "owner@example.com").
+		First(&ownerUser).Error; err != nil {
 		log.Println("User owner belum ada, lewati seeder venue")
 		return
 	}
 
-	// 2. Buat Profil Owner (Sesuai relasi bisnis)
+	// =========================================================
+	// OWNER PROFILE
+	// =========================================================
 	ownerProfile := models.Owner{
 		UserID:         ownerUser.ID,
-		CommissionRate: 0.10, // Komisi platform 10%
+		CommissionRate: 0.10,
 		Balance:        0,
 		BankName:       "BCA",
 		BankAccount:    "1234567890",
 	}
-	db.Where(models.Owner{UserID: ownerUser.ID}).FirstOrCreate(&ownerProfile)
 
-	// 3. Buat Cabang Olahraga Utama
-	cabor := models.Cabor{Name: "Futsal", Icon: "https://example.com/icon-futsal.png"}
-	db.Where(models.Cabor{Name: "Futsal"}).FirstOrCreate(&cabor)
+	db.Where(models.Owner{
+		UserID: ownerUser.ID,
+	}).FirstOrCreate(&ownerProfile)
 
-	// 4. Buat Alamat (Dengan pointer float64 untuk Lat/Long)
+	// =========================================================
+	// ICONS
+	// =========================================================
+	wifiWeb := "Wifi"
+	parkingWeb := "SquareParking"
+	noSmokingWeb := "CigaretteOff"
+	futsalWeb := "Goal"
+
+	icons := []models.Icon{
+		{
+			Key:      "wifi",
+			WebName:  &wifiWeb,
+		},
+		{
+			Key:      "parking",
+			WebName:  &parkingWeb,
+		},
+		{
+			Key:      "no-smoking",
+			WebName:  &noSmokingWeb,
+		},
+		{
+			Key:      "futsal",
+			WebName:  &futsalWeb,
+		},
+	}
+
+	for _, icon := range icons {
+		db.Where(models.Icon{
+			Key: icon.Key,
+		}).FirstOrCreate(&icon)
+	}
+
+	// =========================================================
+	// GET ICONS
+	// =========================================================
+	var wifiIcon models.Icon
+	var parkingIcon models.Icon
+	var noSmokingIcon models.Icon
+	var futsalIcon models.Icon
+
+	db.Where("key = ?", "wifi").First(&wifiIcon)
+	db.Where("key = ?", "parking").First(&parkingIcon)
+	db.Where("key = ?", "no-smoking").First(&noSmokingIcon)
+	db.Where("key = ?", "futsal").First(&futsalIcon)
+
+	// =========================================================
+	// CABOR
+	// =========================================================
+	cabor := models.Cabor{
+		Name:   "Futsal",
+		IconID: &futsalIcon.ID,
+	}
+
+	db.Where(models.Cabor{
+		Name: "Futsal",
+	}).FirstOrCreate(&cabor)
+
+	// =========================================================
+	// FACILITIES
+	// =========================================================
+	facilities := []models.Facility{
+		{
+			IconID: wifiIcon.ID,
+			Name:   "Free WiFi",
+		},
+		{
+			IconID: parkingIcon.ID,
+			Name:   "Area Parkir",
+		},
+	}
+
+	for _, facility := range facilities {
+		db.Where(models.Facility{
+			Name: facility.Name,
+		}).FirstOrCreate(&facility)
+	}
+
+	// =========================================================
+	// POLICIES
+	// =========================================================
+	policies := []models.Policy{
+		{
+			IconID:      noSmokingIcon.ID,
+			Title:       "Dilarang Merokok",
+			Description: "Tidak diperbolehkan merokok di area lapangan",
+		},
+	}
+
+	for _, policy := range policies {
+		db.Where(models.Policy{
+			Title: policy.Title,
+		}).FirstOrCreate(&policy)
+	}
+
+	// =========================================================
+	// ADDRESS
+	// =========================================================
 	lat := -7.983908
 	long := 112.621391
+
 	address := models.Address{
-		Province:  "Jawa Timur",
-		City:      "Malang",
-		District:  "Lowokwaru",
-		Detail:    "Jl. Soekarno Hatta No. 9",
-		Latitude:  &lat,
+		Province: "Jawa Timur",
+		City:     "Malang",
+		District: "Lowokwaru",
+		Detail:   "Jl. Soekarno Hatta No. 9",
+		Latitude: &lat,
 		Longitude: &long,
 	}
-	db.Where(models.Address{Detail: address.Detail}).FirstOrCreate(&address)
 
-	// 5. Buat Data Induk Venue
+	db.Where(models.Address{
+		Detail: address.Detail,
+	}).FirstOrCreate(&address)
+
+	// =========================================================
+	// VENUE
+	// =========================================================
 	gmaps := "https://maps.google.com/?q=-7.983908,112.621391"
+	phone := "081234567890"
+	instagram := "@luminousfutsal"
+
 	venue := models.Venue{
-		OwnerID:        ownerProfile.ID,
-		CaborID:        cabor.ID,
-		AddressID:      address.ID,
-		Name:           "Luminous Futsal Arena",
-		Category:       "perjam",
-		Price:          150000, // Harga sewa Rp 150.000 / jam
-		CapacityPeople: 15,
-		Description:    "Lapangan futsal standar internasional dengan rumput sintetis premium dan sirkulasi udara yang baik.",
-		GmapsLink:      &gmaps,
-		Status:         "active",
+		OwnerID:          ownerProfile.ID,
+		CaborID:          cabor.ID,
+		AddressID:        address.ID,
+		Name:             "Luminous Futsal Arena",
+		Slug:             "luminous-futsal-arena",
+		Category:         "perjam",
+		IsFeatured:       true,
+		TotalReview:      0,
+		ViewCount:        0,
+		PhoneNumber:      &phone,
+		Instagram:        &instagram,
+		Price:            150000,
+		CapacityPeople:   15,
+		Description:      "Lapangan futsal standar internasional dengan rumput sintetis premium.",
+		GmapsLink:        &gmaps,
+		Status:           "active",
 	}
-	db.Where(models.Venue{Name: venue.Name}).FirstOrCreate(&venue)
 
-	// 6. Buat Lapangan Spesifik (Courts)
+	db.Where(models.Venue{
+		Slug: venue.Slug,
+	}).FirstOrCreate(&venue)
+
+	// =========================================================
+	// VENUE PHOTOS
+	// =========================================================
+	photos := []models.PhotoVenue{
+		{
+			VenueID:  venue.ID,
+			Link:     "https://images.unsplash.com/photo-1517466787929-bc90951d0974",
+			IsPrimary: true,
+			SortOrder: 1,
+		},
+		{
+			VenueID:  venue.ID,
+			Link:     "https://images.unsplash.com/photo-1574629810360-7efbbe195018",
+			IsPrimary: false,
+			SortOrder: 2,
+		},
+	}
+
+	for _, photo := range photos {
+		db.Where(models.PhotoVenue{
+			VenueID: photo.VenueID,
+			Link:    photo.Link,
+		}).FirstOrCreate(&photo)
+	}
+
+	// =========================================================
+	// GET FACILITIES
+	// =========================================================
+	var wifiFacility models.Facility
+	var parkingFacility models.Facility
+
+	db.Where("name = ?", "Free WiFi").First(&wifiFacility)
+	db.Where("name = ?", "Area Parkir").First(&parkingFacility)
+
+	// =========================================================
+	// GET POLICIES
+	// =========================================================
+	var noSmokingPolicy models.Policy
+
+	db.Where("title = ?", "Dilarang Merokok").
+		First(&noSmokingPolicy)
+
+	// =========================================================
+	// ATTACH MANY TO MANY
+	// =========================================================
+	db.Model(&venue).Association("Facilities").
+		Replace([]models.Facility{
+			wifiFacility,
+			parkingFacility,
+		})
+
+	db.Model(&venue).Association("Policies").
+		Replace([]models.Policy{
+			noSmokingPolicy,
+		})
+
+	// =========================================================
+	// COURTS
+	// =========================================================
 	courts := []models.Court{
-		{VenueID: venue.ID, Name: "Lapangan A (Rumput Sintetis)", Price: 150000},
-		{VenueID: venue.ID, Name: "Lapangan B (Vinyl Interlock)", Price: 170000},
-	}
-	for _, c := range courts {
-		db.Where(models.Court{Name: c.Name, VenueID: venue.ID}).FirstOrCreate(&c)
+		{
+			VenueID:    venue.ID,
+			Name:       "Lapangan A",
+			Price:      150000,
+			IsActive:   true,
+		},
+		{
+			VenueID:    venue.ID,
+			Name:       "Lapangan B",
+			Price:      170000,
+			IsActive:   true,
+		},
 	}
 
-	// 7. Buat Jam Operasional (Senin - Minggu)
-	days := []string{"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"}
-	for _, day := range days {
+	for _, court := range courts {
+		db.Where(models.Court{
+			Name: court.Name,
+			VenueID: venue.ID,
+		}).FirstOrCreate(&court)
+	}
+
+	// =========================================================
+	// OPERATIONAL TIMES
+	// 0 = Minggu
+	// 1 = Senin
+	// =========================================================
+	for day := 0; day <= 6; day++ {
+
 		opTime := models.OperationalTime{
-			VenueID:   venue.ID,
-			Day:       day,
-			OpenTime:  "08:00",
+			VenueID:  venue.ID,
+			DayOfWeek: day,
+			OpenTime: "08:00",
 			CloseTime: "23:00",
-			IsClosed:  false,
+			IsClosed: false,
 		}
-		db.Where(models.OperationalTime{VenueID: venue.ID, Day: day}).FirstOrCreate(&opTime)
+
+		db.Where(models.OperationalTime{
+			VenueID: venue.ID,
+			DayOfWeek: day,
+		}).FirstOrCreate(&opTime)
 	}
 
-	// 8. Buat Addons (Sewa Barang di Tempat)
-	addons := []models.OtherVenue{
-		{VenueID: venue.ID, Name: "Sewa Bola Futsal Ekstra", Description: "Bola ukuran 4", Price: 15000, Stock: 5},
-		{VenueID: venue.ID, Name: "Sewa Rompi Tim (12 Pcs)", Description: "Warna Stabilo", Price: 20000, Stock: 3},
-		{VenueID: venue.ID, Name: "Air Mineral 1 Dus", Description: "Isi 48 cup", Price: 35000, Stock: 10},
+	// =========================================================
+	// VENUE ADDONS
+	// =========================================================
+	addons := []models.VenueAddon{
+		{
+			VenueID:   venue.ID,
+			Name:      "Sewa Bola Futsal",
+			Description: "Bola futsal standar pertandingan",
+			Price:     15000,
+			Stock:     5,
+		},
+		{
+			VenueID:   venue.ID,
+			Name:      "Sewa Rompi Tim",
+			Description: "1 set isi 12 pcs",
+			Price:     20000,
+			Stock:     3,
+		},
+		{
+			VenueID:   venue.ID,
+			Name:      "Air Mineral",
+			Description: "1 dus isi 48 cup",
+			Price:     35000,
+			Stock:     10,
+		},
 	}
+
 	for _, addon := range addons {
-		db.Where(models.OtherVenue{Name: addon.Name, VenueID: venue.ID}).FirstOrCreate(&addon)
+		db.Where(models.VenueAddon{
+			Name: addon.Name,
+			VenueID: venue.ID,
+		}).FirstOrCreate(&addon)
 	}
 
-	log.Println("Data Venue dan seluruh dependensinya berhasil di-seed!")
+	log.Println("Data Venue dan dependensinya berhasil di-seed!")
 }
-
 
 func seedPaymentMethods(db *gorm.DB) {
 	// 1. Data yang akan dimasukkan ke database

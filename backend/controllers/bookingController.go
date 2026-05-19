@@ -53,28 +53,71 @@ func CreateBooking(c *gin.Context) {
 	}
 
 	grandTotal := subTotal + xenditFee
+	var bookingSlots []models.BookingSlot
+
+	layout := "2006-01-02 15:04"
+
+	for _, slot := range req.SelectedSlots {
+
+		parts := strings.Split(slot, "-")
+
+		if len(parts) != 2 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Format slot tidak valid",
+			})
+			return
+		}
+
+		startAt, err := time.Parse(
+			layout,
+			req.SelectedDate+" "+strings.TrimSpace(parts[0]),
+		)
+
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Format jam mulai tidak valid",
+			})
+			return
+		}
+
+		endAt, err := time.Parse(
+			layout,
+			req.SelectedDate+" "+strings.TrimSpace(parts[1]),
+		)
+
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Format jam selesai tidak valid",
+			})
+			return
+		}
+
+		bookingSlots = append(bookingSlots, models.BookingSlot{
+			StartTime: startAt,
+			EndTime:   endAt,
+		})
+	}
 
 	// 5. Simpan ke Database dengan status PENDING
-	slotsJSON, _ := json.Marshal(req.SelectedSlots)
 	externalID := fmt.Sprintf("BKG-%d", time.Now().Unix()) // Generate ID Unik
 
 	// PERBAIKAN: Penyesuaian dengan model Booking yang baru
 	newBooking := models.Booking{
-		OrderID:        externalID,                                // Diubah dari ExternalID
-		UserID:         1,                                         // SEMENTARA: Hardcode User ID 1 karena belum ada sistem Login JWT
+		OrderID:        externalID, // Diubah dari ExternalID
+		UserID:         1,          // SEMENTARA: Hardcode User ID 1 karena belum ada sistem Login JWT
 		VenueID:        req.VenueID,
 		CourtID:        req.CourtID,
-		ScheduleDate:   req.SelectedDate,                          // Diubah dari BookingDate
-		Slots:          string(slotsJSON),
-		BasePrice:      basePrice,                                 // Harga murni lapangan
-		ServiceFee:     paymentMethod.PlatformFee,                 // Biaya platform
-		XenditFee:      xenditFee,                                 // Potongan gateway
-		TotalAmount:    grandTotal,                                // Total bayar user
-		PlatformProfit: paymentMethod.PlatformFee,                 // Keuntungan aplikasi
-		OwnerNetIncome: basePrice,                                 // Uang yang masuk ke pemilik lapangan
+		ScheduleDate:   req.SelectedDate, // Diubah dari BookingDate
+		BookingSlots:   bookingSlots,
+		BasePrice:      basePrice,                 // Harga murni lapangan
+		ServiceFee:     paymentMethod.PlatformFee, // Biaya platform
+		XenditFee:      xenditFee,                 // Potongan gateway
+		TotalAmount:    grandTotal,                // Total bayar user
+		PlatformProfit: paymentMethod.PlatformFee, // Keuntungan aplikasi
+		OwnerNetIncome: basePrice,                 // Uang yang masuk ke pemilik lapangan
 		PaymentMethod:  req.PaymentMethod,
 		Status:         "PENDING",
-		PaymentExpiry:  time.Now().Add(15 * time.Minute),          // Expired 15 menit
+		PaymentExpiry:  time.Now().Add(15 * time.Minute), // Expired 15 menit
 	}
 
 	if err := initializers.DB.Create(&newBooking).Error; err != nil {
@@ -85,23 +128,23 @@ func CreateBooking(c *gin.Context) {
 	// ==========================================
 	// 6. TEMBAK API XENDIT UNTUK BUAT TAGIHAN
 	// ==========================================
-	
+
 	// Siapkan data untuk dikirim ke Xendit
 	xenditPayload := map[string]interface{}{
 		"external_id":      externalID,
 		"amount":           grandTotal,
 		"description":      fmt.Sprintf("Sewa %s untuk %d Jam", court.Name, int(slotsCount)),
-		"invoice_duration": 900, // Kadaluarsa dalam 15 menit (900 detik)
+		"invoice_duration": 900,                         // Kadaluarsa dalam 15 menit (900 detik)
 		"payment_methods":  []string{req.PaymentMethod}, // Kunci hanya untuk metode yang dipilih user
 	}
-	
+
 	payloadBytes, _ := json.Marshal(xenditPayload)
 	reqXendit, _ := http.NewRequest("POST", "https://api.xendit.co/v2/invoices", bytes.NewBuffer(payloadBytes))
 
 	// Setup Headers & API Key
 	apiKey := os.Getenv("XENDIT_SECRET_KEY")
 	auth := base64.StdEncoding.EncodeToString([]byte(apiKey + ":"))
-	
+
 	reqXendit.Header.Add("Authorization", "Basic "+auth)
 	reqXendit.Header.Add("Content-Type", "application/json")
 
@@ -128,10 +171,10 @@ func CreateBooking(c *gin.Context) {
 		fullErrorStr := strings.ToUpper(errCode + " " + errMsg)
 
 		// Cek apakah transakasi ditolak karena gangguan channel/bank dari pusat
-		if strings.Contains(fullErrorStr, "CHANNEL_UNAVAILABLE") || 
-		   strings.Contains(fullErrorStr, "MAINTENANCE") || 
-		   strings.Contains(fullErrorStr, "UNAVAILABLE") {
-			
+		if strings.Contains(fullErrorStr, "CHANNEL_UNAVAILABLE") ||
+			strings.Contains(fullErrorStr, "MAINTENANCE") ||
+			strings.Contains(fullErrorStr, "UNAVAILABLE") {
+
 			// 1. Matikan otomatis metode pembayaran ini di database (is_active = false)
 			initializers.DB.Model(&models.PaymentMethod{}).
 				Where("code = ?", req.PaymentMethod).
@@ -139,9 +182,9 @@ func CreateBooking(c *gin.Context) {
 
 			// 2. Beri tahu frontend dengan response khusus agar me-refresh pilihan metode bayar
 			c.JSON(http.StatusServiceUnavailable, gin.H{
-				"status": "error",
+				"status":  "error",
 				"message": "Maaf, layanan " + req.PaymentMethod + " sedang mengalami gangguan dari pusat. Silakan pilih metode pembayaran lain.",
-				"action": "REFRESH_PAYMENT_METHODS",
+				"action":  "REFRESH_PAYMENT_METHODS",
 			})
 			return
 		}

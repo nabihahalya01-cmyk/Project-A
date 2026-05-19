@@ -43,7 +43,7 @@ func SyncDatabase() {
 		&models.Court{},
 		&models.OperationalTime{},
 		&models.PhotoVenue{},
-		&models.OtherVenue{},
+		&models.Venue{},
 
 		// ==========================================
 		// 6. TRANSAKSI (Bergantung pada User, Venue, Court, dll)
