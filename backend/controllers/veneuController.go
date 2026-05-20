@@ -3,6 +3,7 @@ package controllers
 import (
 	"backend/initializers"
 	"backend/models"
+	"backend/dto"
 	"net/http"
 	"time"
 
@@ -187,5 +188,59 @@ func GetVenues(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Berhasil mengambil daftar venue",
 		"data":    venues,
+	})
+}
+
+func GetPopularVenues(c *gin.Context) {
+
+	var venues []models.Venue
+
+	err := initializers.DB.
+		Preload("Address").
+		Preload("Photos", func(db *gorm.DB) *gorm.DB {
+			return db.
+				Order("is_primary DESC").
+				Order("sort_order ASC")
+		}).
+		Where("status = ?", "active").
+		Order("is_featured DESC").
+		Order("popular_score DESC").
+		Order("rating DESC").
+		Limit(10).
+		Find(&venues).Error
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Gagal mengambil venue populer",
+		})
+		return
+	}
+
+	var response []dto.PopularVenueResponse
+
+	for _, venue := range venues {
+
+		photo := ""
+
+		if len(venue.Photos) > 0 {
+			photo = venue.Photos[0].Link
+		}
+
+		response = append(response, dto.PopularVenueResponse{
+			ID:       venue.ID,
+			Name:     venue.Name,
+			Price:    venue.Price,
+			Rating:   venue.Rating,
+			Category: venue.Category,
+			City:     venue.Address.City,
+			District: venue.Address.District,
+			Photo:    photo,
+			Slug:     venue.Slug,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Berhasil mengambil venue populer",
+		"data":    response,
 	})
 }

@@ -9,8 +9,10 @@ import (
 
 type Venue struct {
 	ID      uint `gorm:"primaryKey"`
-	OwnerID uint `gorm:"not null;index"` // Relasi ke Owner.ID
-	CaborID uint `gorm:"not null;index"` // Relasi ke Cabor.ID
+	OwnerID uint `gorm:"not null;index"`
+	Owner   Owner `gorm:"foreignKey:OwnerID"`
+	CaborID uint `gorm:"not null;index"`
+	Cabor   Cabor `gorm:"foreignKey:CaborID"`
 
 	// PERBAIKAN: Menambahkan relasi objek Address
 	AddressID uint    `gorm:"not null"`
@@ -22,6 +24,7 @@ type Venue struct {
 	IsFeatured  bool   `gorm:"default:false"`
 	TotalReview int    `gorm:"default:0"`
 	ViewCount   int    `gorm:"default:0"`
+	PopularScore float64 `gorm:"default:0"`
 
 	PhoneNumber *string
 	Instagram   *string

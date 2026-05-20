@@ -36,16 +36,16 @@ Perintah ini akan menampilkan versi Go yang terinstal.
 `compiledaemon` adalah alat untuk memantau perubahan file dan menjalankan program Go secara otomatis saat ada perubahan. Anda dapat menginstalnya menggunakan perintah Go berikut:
 
 ```bash
-go install [github.com/rakyll/compiledaemon@latest](https://github.com/rakyll/compiledaemon@latest)
+go install github.com/githubnemo/CompileDaemon@latest
 ```
 
 ### 2.2. Verifikasi Instalasi compiledaemon
 Setelah instalasi selesai, periksa apakah `compiledaemon` berhasil diinstal dengan perintah berikut:
 
 ```bash
-compiledaemon --version
+CompileDaemon
 ```
-Jika instalasi berhasil, Anda akan melihat versi `compiledaemon` yang terinstal.
+Jika instalasi berhasil, maka build, setelah itu ctrl + c aja.
 
 ---
 
@@ -77,6 +77,6 @@ go run main.go
 Untuk menjalankan aplikasi dengan `compiledaemon`, yang akan memantau perubahan file dan menjalankan aplikasi otomatis, gunakan perintah berikut:
 
 ```bash
-compiledaemon --command="go run main.go"
+CompileDaemon -command="./backend.exe"
 ```
 Dengan perintah ini, setiap kali Anda melakukan perubahan pada file Go, `compiledaemon` akan mengkompilasi dan menjalankan kembali aplikasi secara otomatis.

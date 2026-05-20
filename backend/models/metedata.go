@@ -5,7 +5,7 @@ import "time"
 type Icon struct {
 	ID uint `gorm:"primaryKey"`
 
-	Key string `gorm:"uniqueIndex;not null"`
+	IconKey     string  `gorm:"unique;not null"`
 
 	WebName     *string
 	AndroidName *string
