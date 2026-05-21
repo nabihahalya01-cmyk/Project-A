@@ -17,7 +17,7 @@ type Owner struct {
 	BankAccount    string    `gorm:"size:100"`                       // Nomor rekening
 	
 	// Relasi
-	Venues         []Venue      `gorm:"foreignKey:OwnerID"`
+	Brands      []Brand      `gorm:"foreignKey:OwnerID"`
 	Withdrawals    []Withdrawal `gorm:"foreignKey:OwnerID"`
 
 	CreatedAt      time.Time

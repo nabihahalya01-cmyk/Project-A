@@ -9,8 +9,8 @@ import (
 
 type Venue struct {
 	ID      uint `gorm:"primaryKey"`
-	OwnerID uint `gorm:"not null;index"`
-	Owner   Owner `gorm:"foreignKey:OwnerID"`
+	BrandID uint  `gorm:"not null;index"`
+	Brand   Brand `gorm:"foreignKey:BrandID"`
 	CaborID uint `gorm:"not null;index"`
 	Cabor   Cabor `gorm:"foreignKey:CaborID"`
 

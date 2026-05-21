@@ -3,7 +3,7 @@ package main
 import (
 	"backend/initializers"
 	"backend/routes"
-	"backend/seeders"	
+	// "backend/seeders"	
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -19,8 +19,8 @@ func init() {
 	// ==========================================
 	// MIGRATION & SEEDER
 	// ==========================================
-	initializers.SyncDatabase()
-	seeders.RunSeeder(initializers.DB)
+	// initializers.SyncDatabase()
+	// seeders.RunSeeder(initializers.DB)
 }
 
 func main() {

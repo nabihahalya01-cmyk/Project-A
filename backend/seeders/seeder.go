@@ -17,6 +17,7 @@ func RunSeeder(db *gorm.DB) {
 		seedRoles(tx)
 		seedUsers(tx)
 		seedCabors(tx)
+		seedBrands(tx)
 		seedVenue(tx)
 		seedPaymentMethods(tx)
 
@@ -230,6 +231,42 @@ func seedCabors(db *gorm.DB) {
 	log.Println("Seeder cabor berhasil dijalankan!")
 }
 
+func seedBrands(db *gorm.DB) {
+
+	var ownerUser models.User
+
+	if err := db.Where("email = ?", "owner@example.com").
+		First(&ownerUser).Error; err != nil {
+
+		log.Println("Owner user tidak ditemukan")
+		return
+	}
+
+	var owner models.Owner
+
+	if err := db.Where("user_id = ?", ownerUser.ID).
+		First(&owner).Error; err != nil {
+
+		log.Println("Owner profile tidak ditemukan")
+		return
+	}
+
+	description := "Pusat olahraga modern untuk futsal, badminton, dan olahraga indoor lainnya"
+
+	brand := models.Brand{
+		OwnerID:    owner.ID,
+		Name:       "Luminous Sport Center",
+		Slug:       "luminous-sport-center",
+		Description: &description,
+		IsVerified: true,
+	}
+
+	db.Where("slug = ?", brand.Slug).
+		FirstOrCreate(&brand)
+
+	log.Println("Seeder brand berhasil dijalankan!")
+}
+
 func seedVenue(db *gorm.DB) {
 
 	var ownerUser models.User
@@ -344,8 +381,17 @@ func seedVenue(db *gorm.DB) {
 	phone := "081234567890"
 	instagram := "@luminousfutsal"
 
+	var brand models.Brand
+
+	if err := db.Where("slug = ?", "luminous-sport-center").
+		First(&brand).Error; err != nil {
+
+		log.Println("Brand tidak ditemukan")
+		return
+	}
+
 	venue := models.Venue{
-		OwnerID:        owner.ID,
+		BrandID:        brand.ID,
 		CaborID:        futsalCabor.ID,
 		AddressID:      address.ID,
 		Name:           "Luminous Futsal Arena",

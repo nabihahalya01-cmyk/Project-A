@@ -5,6 +5,9 @@ import (
 	"backend/models"
 	"backend/dto"
 	"net/http"
+	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -188,6 +191,222 @@ func GetVenues(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Berhasil mengambil daftar venue",
 		"data":    venues,
+	})
+}
+
+func GetVenueListings(c *gin.Context) {
+
+	var venues []models.Venue
+	// =========================
+	// QUERY PARAMS
+	// =========================
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+
+	if page < 1 {
+		page = 1
+	}
+
+	if limit < 1 {
+		limit = 10
+	}
+
+	offset := (page - 1) * limit
+
+	search := c.Query("search")
+	city := c.Query("city")
+	district := c.Query("district")
+	category := c.Query("category")
+	caborID := c.Query("cabor_id")
+	sort := c.DefaultQuery("sort", "popular")
+
+	// =========================
+	// BASE QUERY
+	// =========================
+
+	query := initializers.DB.
+		Model(&models.Venue{}).
+		Preload("Address").
+		Preload("Brand").
+		Preload("Cabor.Icon").
+		Preload("Photos", func(db *gorm.DB) *gorm.DB {
+			return db.
+				Order("is_primary DESC").
+				Order("sort_order ASC")
+		}).
+		Preload("OperationalTimes").
+		Where("status = ?", "active")
+
+	// =========================
+	// FILTERS
+	// =========================
+
+	if search != "" {
+
+		query = query.Where(`
+			LOWER(name) LIKE ?
+		`,
+			"%"+strings.ToLower(search)+"%",
+		)
+	}
+
+	if city != "" {
+
+		query = query.Joins(`
+			JOIN addresses
+			ON addresses.id = venues.address_id
+		`).Where(`
+			LOWER(addresses.city) = ?
+		`,
+			strings.ToLower(city),
+		)
+	}
+
+	if district != "" {
+
+		query = query.Joins(`
+			JOIN addresses
+			ON addresses.id = venues.address_id
+		`).Where(`
+			LOWER(addresses.district) = ?
+		`,
+			strings.ToLower(district),
+		)
+	}
+
+	if category != "" {
+
+		query = query.Where(
+			"category = ?",
+			category,
+		)
+	}
+
+	if caborID != "" {
+
+		query = query.Where(
+			"cabor_id = ?",
+			caborID,
+		)
+	}
+
+	// =========================
+	// SORTING
+	// =========================
+
+	switch sort {
+
+	case "rating":
+		query = query.Order("rating DESC")
+
+	case "lowest_price":
+		query = query.Order("price ASC")
+
+	case "highest_price":
+		query = query.Order("price DESC")
+
+	case "newest":
+		query = query.Order("created_at DESC")
+
+	default:
+		query = query.
+			Order("is_featured DESC").
+			Order("popular_score DESC").
+			Order("rating DESC")
+	}
+
+	// =========================
+	// TOTAL DATA
+	// =========================
+
+	var total int64
+
+	query.Count(&total)
+
+	// =========================
+	// EXECUTE QUERY
+	// =========================
+
+	err := query.
+		Limit(limit).
+		Offset(offset).
+		Find(&venues).Error
+
+	if err != nil {
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Gagal mengambil venue",
+		})
+
+		return
+	}
+
+	// =========================
+	// MAPPING DTO
+	// =========================
+
+	var response []dto.VenueCardResponse
+
+	for _, venue := range venues {
+
+		thumbnail := ""
+
+		if len(venue.Photos) > 0 {
+			thumbnail = venue.Photos[0].Link
+		}
+
+		openTime := ""
+		closeTime := ""
+
+		if len(venue.OperationalTimes) > 0 {
+
+			openTime = venue.OperationalTimes[0].OpenTime
+			closeTime = venue.OperationalTimes[0].CloseTime
+		}
+
+		response = append(response, dto.VenueCardResponse{
+			ID:            venue.ID,
+			Slug:          venue.Slug,
+			Name:          venue.Name,
+			Thumbnail:     thumbnail,
+			Rating:        venue.Rating,
+			StartingPrice: venue.Price,
+			PriceUnit:     venue.Category,
+			City:          venue.Address.City,
+			District:      venue.Address.District,
+			CapacityPeople: venue.CapacityPeople,
+			IsAvailable:   true,
+			OpenTime:      openTime,
+			CloseTime:     closeTime,
+			Category:      venue.Category,
+
+			Cabor: dto.CaborMiniResponse{
+				ID:   venue.Cabor.ID,
+				Name: venue.Cabor.Name,
+			},
+
+			Brand: dto.BrandMiniResponse{
+				ID:   venue.Brand.ID,
+				Name: venue.Brand.Name,
+				Logo: venue.Brand.Logo,
+			},
+		})
+	}
+
+	// =========================
+	// RESPONSE
+	// =========================
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Berhasil mengambil venue",
+		"data":    response,
+
+		"meta": gin.H{
+			"page":      page,
+			"limit":     limit,
+			"total":     total,
+			"last_page": int(math.Ceil(float64(total) / float64(limit))),
+		},
 	})
 }
 
