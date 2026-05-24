@@ -1,22 +1,18 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Josefin_Sans } from "next/font/google";
 import "./globals.css";
+import Navbar from "@/app/components/Navbar";
+import Footer from "@/app/components/Footer";
 
-// 1. Mendefinisikan Font Geist Sans
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const josefinSans = Josefin_Sans({
+  variable: "--font-josefin-sans",
   subsets: ["latin"],
-});
-
-// 2. Mendefinisikan Font Geist Mono
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "Aplikasi Saya",
-  description: "Aplikasi dengan Backend Gin dan Next.js",
+  title: "MyTix : Platform Venue Booking",
+  description: "Temukan lapangan olahraga atau venue favoritmu dengan mudah.",
 };
 
 export default function RootLayout({
@@ -26,13 +22,15 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="id"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${josefinSans.variable} h-full antialiased`}
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col">
+        <Navbar />
         {children}
+        <Footer />
       </body>
     </html>
-  );
+  ); 
 }
