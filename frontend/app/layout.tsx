@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Josefin_Sans } from "next/font/google";
-import "./globals.css";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
+import "./globals.css";
 
 const josefinSans = Josefin_Sans({
   variable: "--font-josefin-sans",
@@ -21,16 +21,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="id"
-      suppressHydrationWarning
-      className={`${josefinSans.variable} h-full antialiased`}
-    >
+    <html lang="id" suppressHydrationWarning className={`${josefinSans.variable} h-full antialiased`}>
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <Navbar />
         {children}
         <Footer />
       </body>
     </html>
-  ); 
+  );
 }
