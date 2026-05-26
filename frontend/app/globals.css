@@ -40,16 +40,16 @@
   --text-h3--line-height: 1.4;
   --text-h3--font-weight: 600;
 
-  --text-normal: 22px;
+  --text-normal: 18px;
   --text-normal--line-height: 1.5;
   --text-normal--font-weight: 400;
 
-  --text-medium: 20px;
+  --text-medium: 16px;
   --text-medium--line-height: 1.5;
   --text-medium--font-weight: 500;
 
-  --text-small: 18px;
-  --text-small--line-height: 1.5;
+  --text-small: 14px;
+  --text-small--line-height: 1;
   --text-small--font-weight: 400;
 }
 

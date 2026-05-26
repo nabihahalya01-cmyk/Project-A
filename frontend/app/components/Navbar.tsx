@@ -51,7 +51,7 @@ export default function Navbar() {
         {/* <button className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 text-brand-navy px-6 py-2 rounded-full font-medium text-normal transition-all shadow-sm">
           Login | Daftar
         </button> */}
-        <Link href="/login" className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 hover:scale-105 text-brand-maroon px-6 py-2 rounded-full font-bold text-normal transition-all shadow-sm flex items-center justify-center">
+        <Link href="/login" className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 hover:scale-105 text-brand-maroon px-6 py-2 rounded-full text-normal transition-all shadow-sm flex items-center justify-center">
           Login | Daftar
         </Link>
       </div>

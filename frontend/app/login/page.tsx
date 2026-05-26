@@ -1,70 +1,76 @@
-// import LoginForm from "@/src/components/Auth/LoginForm";
-// import GoogleLoginButton from "@/src/components/Auth/GoogleLoginButton";
+"use client";
 
-// const LoginPage = () => (
-//   <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-4">
-//     <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-lg border border-gray-100">
-//       <h1 className="text-3xl font-bold text-center text-gray-900 mb-2">
-//         Selamat Datang
-//       </h1>
-//       <p className="text-center text-gray-500 mb-8">Silakan masuk ke akun Anda</p>
-
-//       {/* Login Form */}
-//       <LoginForm />
-
-//       <div className="my-6 flex items-center before:mt-0.5 before:flex-1 before:border-t before:border-gray-200 after:mt-0.5 after:flex-1 after:border-t after:border-gray-200">
-//         <p className="mx-4 mb-0 text-center text-sm font-medium text-gray-400">ATAU</p>
-//       </div>
-
-//       {/* Google Login Button */}
-//       <GoogleLoginButton />
-
-//       {/* Link to Register */}
-//       <p className="mt-8 text-center text-sm text-gray-600">
-//         Belum punya akun?{" "}
-//         <a href="/register" className="font-semibold text-blue-600 hover:underline">
-//           Daftar sekarang
-//         </a>
-//       </p>
-//     </div>
-//   </div>
-// );
-
-// export default LoginPage;
-import LoginForm from "@/src/components/Auth/LoginForm";
-import GoogleLoginButton from "@/src/components/Auth/GoogleLoginButton";
-import AuthCardLayout from "@/app/components/Auth/CardLogin";
-import Link from "next/link";
+import { useState } from "react";
+import LoginForm from "../components/Auth/LoginForm";
+import RegForm from "../components/Auth/RegisterForm";
+import ResetForm from "../components/Auth/ResetForm";
+import AuthCardLayout from "../components/Auth/CardLogin";
 
 export default function LoginPage() {
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+
+  if (mode === "login") {
+    return (
+      <div className="w-full min-h-screen bg-gradient-to-br from-brand-pink-light/30 to-brand-peach-light/40 flex items-center justify-center p-4 relative overflow-hidden">
+        <AuthCardLayout
+          mode={mode}
+          setMode={setMode}
+          dotIndex={1}
+          leftTitle={"Selamat Datang\nKembali di LOKA"}
+          leftSubtitle="Masuk untuk melanjutkan pencarian ruang terbaik Anda. Dari gedung pertemuan hingga arena olahraga. Dari gedung pertemuan hingga arena olahraga, wujudkan setiap rencana Anda dengan akses reservasi  yang lebih mudah dan cepat."
+          rightTitle="Selamat Datang"
+          rightSubtitle="Silakan masuk untuk melanjutkan sesi Anda."
+        >
+          <LoginForm setMode={setMode} />
+
+          <div className="w-full text-center mt-4 text-small text-stone-600">
+            Belum punya akun?{" "}
+            <button onClick={() => setMode("register")} className="font-bold text-brand-navy hover:underline">
+              Daftar sekarang
+            </button>
+          </div>
+        </AuthCardLayout>
+      </div>
+    );
+  }
+
+  if (mode === "register") {
+    return (
+      <div className="w-full min-h-screen bg-gradient-to-br from-brand-pink-light/30 to-brand-peach-light/40 flex items-center justify-center p-4 relative overflow-hidden">
+        <AuthCardLayout
+          mode={mode}
+          setMode={setMode}
+          dotIndex={2}
+          leftTitle={"Solusi Ruang\nuntuk Segala Aktivitas."}
+          leftSubtitle="Mulai perjalanan Anda bersama LOKA. Temukan dan sewa venue terbaik dengan proses yang cepat dan transparan."
+          rightTitle="Buat Akun Baru"
+          rightSubtitle="Lengkapi data diri Anda untuk memulai."
+        >
+          <RegForm />
+
+        </AuthCardLayout>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full min-h-screen bg-stone-50 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background Blobs Halaman Utama */}
-      <div className="absolute top-[-80px] right-[-100px] w-[500px] h-[500px] bg-brand-pink-light/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-[-100px] left-[-100px] w-[600px] h-[600px] bg-brand-peach-light/20 rounded-full blur-3xl pointer-events-none" />
+    <div className="w-full min-h-screen bg-gradient-to-br from-brand-pink-light/30 to-brand-peach-light/40 flex items-start justify-center pt-12 p-4 relative overflow-hidden">
+      <AuthCardLayout
+        mode={mode}
+        setMode={setMode}
+        dotIndex={3}
+        leftTitle={"Jangan Khawatir, Kami Siap Membantu."}
+        leftSubtitle="Kami akan membantu Anda mendapatkan akses kembali dengan aman dan cepat."
+        rightTitle="Reset Password"
+        rightSubtitle="Masukkan email Anda untuk menerima tautan pemulihan."
+      >
+        <ResetForm />
 
-      {/* Memasang Desain Split Card */}
-      <AuthCardLayout activeTab="login" title="Selamat Datang" subtitle="Silakan masuk untuk melanjutkan sesi Anda.">
-        {/* Form Input dari Backend */}
-        <LoginForm />
-
-        {/* Pembatas ATAU */}
-        <div className="w-full flex items-center my-2">
-          <div className="flex-1 h-px bg-stone-200" />
-          <span className="px-4 text-xs font-bold text-stone-400 tracking-wider uppercase">Atau</span>
-          <div className="flex-1 h-px bg-stone-200" />
+        <div className="w-full text-center mt-4 text-small text-stone-600">
+          <button onClick={() => setMode("login")} className="font-bold text-brand-navy hover:underline">
+            Kembali ke Halaman Login
+          </button>
         </div>
-
-        {/* Tombol Google dari Backend */}
-        <GoogleLoginButton />
-
-        {/* Tautan Navigasi Bawah */}
-        <p className="mt-4 text-center text-normal text-stone-600">
-          Belum punya akun?{" "}
-          <Link href="/register" className="font-bold text-brand-navy hover:underline transition-all">
-            Daftar sekarang
-          </Link>
-        </p>
       </AuthCardLayout>
     </div>
   );

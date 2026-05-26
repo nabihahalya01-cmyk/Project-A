@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "images.unsplash.com", // 👈 WAJIB TAMBAHKAN BLOK INI
+        hostname: "images.unsplash.com",
       },
     ],
   },
