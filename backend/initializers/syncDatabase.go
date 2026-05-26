@@ -12,7 +12,7 @@ func SyncDatabase() {
 		// ==========================================
 		&models.Permission{},
 		&models.Role{},
-		&models.Cabor{},
+		&models.Category{},
 		&models.Icon{},
 		&models.PlatformConfig{},
 
@@ -34,7 +34,8 @@ func SyncDatabase() {
 		// 4. CORE VENUE (Tabel Utama Lapangan)
 		// ==========================================
 		// Venue diletakkan di sini agar GORM bisa merangkai
-		// relasinya dengan User, Cabor, dan Address.
+		// relasinya dengan User, Category, dan Address.
+		&models.Field{},
 		&models.Venue{},
 
 		// ==========================================
@@ -44,6 +45,8 @@ func SyncDatabase() {
 		&models.OperationalTime{},
 		&models.PhotoVenue{},
 		&models.Venue{},
+		&models.VenueAddon{},
+		
 
 		// ==========================================
 		// 6. TRANSAKSI (Bergantung pada User, Venue, Court, dll)

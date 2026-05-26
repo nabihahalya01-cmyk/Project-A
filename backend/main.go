@@ -3,8 +3,9 @@ package main
 import (
 	"backend/initializers"
 	"backend/routes"
-	// "backend/seeders"	
+	"backend/seeders"	
 	"time"
+	"backend/controllers"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -19,8 +20,8 @@ func init() {
 	// ==========================================
 	// MIGRATION & SEEDER
 	// ==========================================
-	// initializers.SyncDatabase()
-	// seeders.RunSeeder(initializers.DB)
+	initializers.SyncDatabase()
+	seeders.RunSeeder(initializers.DB)
 }
 
 func main() {
@@ -53,12 +54,13 @@ func main() {
 	// ==========================================
 
 	routes.AuthRoutes(router)
+	router.POST("/upload-test", controllers.UploadTest)
 
 	api := router.Group("/api")
 	{
 		routes.VenueRoutes(api)
 		routes.PaymentRoutes(api)
-		routes.CaborRoutes(api)
+		routes.CategoryRoutes(api)
 	}
 
 	router.Run()

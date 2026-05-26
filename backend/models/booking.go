@@ -13,6 +13,7 @@ type Booking struct {
 	UserID  uint   `gorm:"not null;index" json:"user_id"`                 // ID Customer
 	VenueID uint   `gorm:"not null;index" json:"venue_id"`
 	CourtID uint   `gorm:"not null;index" json:"court_id"` // Lapangan spesifik
+	FieldID uint `gorm:"not null;index" json:"field_id"`
 
 	// Perubahan 1: Tanggal & Slot
 	ScheduleDate string        `gorm:"type:date;not null" json:"schedule_date"` // Diubah ke string agar mudah mapping YYYY-MM-DD

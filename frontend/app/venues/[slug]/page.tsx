@@ -8,36 +8,34 @@ import {
 } from "lucide-react";
 import * as LucideIcons from "lucide-react";
 
-// Pastikan import ini sesuai dengan lokasi file apiService-mu
 import { apiFetch } from "@/src/services/apiService"; 
 
-// 1. Definisikan Tipe Data sesuai Response Golang
 interface IconType {
-  Name: string;
-  Link: string;
+  name?: string; // Menyesuaikan dengan backend (jika ada)
+  link?: string;
 }
 
+// PERBAIKAN 1: Menyesuaikan penamaan property agar sesuai dengan response JSON Backend
 interface Court {
-  ID: number;
-  Name: string;
-  Price: number;
+  id: number;
+  name: string;
+  price: number;
 }
 
 interface VenueData {
-  ID: number;
-  Name: string;
-  Price: number;
-  Rating: number;
-  Description: string;
-  Address: { City: string; District: string };
-  Photos: { Link: string }[];
-  Facilities: { Name: string; Icon: IconType }[];
-  Policies: { Title: string; Description: string; Icon: IconType }[];
-  Courts: Court[];
-  DefaultSlots?: string[];
+  id: number;
+  name: string;
+  starting_price: number;
+  rating: number;
+  description: string;
+  address: { city: string; district: string } | null;
+  photos: { link: string }[] | null;
+  facilities: { name: string; icon: IconType }[] | null;
+  policies: { title: string; description: string; icon: IconType }[] | null;
+  courts: Court[] | null;
+  defaultSlots?: string[]; // Jika ada dari backend, pastikan penamaannya juga benar
 }
 
-// Tambahan: Interface untuk Metode Pembayaran dari Backend
 interface PaymentMethod {
   id: number;
   code: string;
@@ -50,29 +48,24 @@ interface PaymentMethod {
 
 export default function VenueDetailPage() {
   const params = useParams();
-  const venueId = params.id;
+  const venueSlug = params.slug;
 
-  // State Management Data Utama
   const [venue, setVenue] = useState<VenueData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Widget Booking State (Langkah 1: Pemilihan)
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedCourt, setSelectedCourt] = useState<Court | null>(null);
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
 
-  // Widget Checkout State (Langkah 2: Pembayaran)
   const [bookingStep, setBookingStep] = useState<'SELECTION' | 'CHECKOUT'>('SELECTION');
   const [isProcessingBooking, setIsProcessingBooking] = useState(false);
   
-  // PERBAIKAN: State untuk Payment Methods Dinamis
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod | null>(null);
 
-  // Fetch Data Metode Pembayaran dari API Backend
   useEffect(() => {
     const fetchPaymentMethods = async () => {
       try {
@@ -81,7 +74,7 @@ export default function VenueDetailPage() {
           const json = await response.json();
           setPaymentMethods(json.data || []);
           if (json.data && json.data.length > 0) {
-            setSelectedPayment(json.data[0]); // Set default pilihan pertama
+            setSelectedPayment(json.data[0]); 
           }
         }
       } catch (err) {
@@ -92,26 +85,29 @@ export default function VenueDetailPage() {
     fetchPaymentMethods();
   }, []);
 
-  // 2. Fetch Data Venue Detail menggunakan apiFetch
   useEffect(() => {
     const fetchVenueDetail = async () => {
       try {
-        const response = await apiFetch(`/venues/${venueId}`);
+        const response = await apiFetch(`/venues/${venueSlug}`);
         
         if (!response.ok) {
           throw new Error("Gagal mengambil data lapangan");
         }
 
         const json = await response.json();
-        const data: VenueData = json.data;
+        
+        // PERBAIKAN 2: Pastikan mengambil dari json.data (atau sesuaikan dengan format backend)
+        // Tergantung backend, terkadang datanya langsung json, terkadang json.data
+        const data: VenueData = json.data || json; 
 
         setVenue(data);
         
-        if (data.Courts && data.Courts.length > 0) {
-          setSelectedCourt(data.Courts[0]);
+        // PERBAIKAN 3: Sesuaikan dengan key lowercase 'courts'
+        if (data.courts && data.courts.length > 0) {
+          setSelectedCourt(data.courts[0]);
         }
 
-        setAvailableSlots(data.DefaultSlots || []);
+        setAvailableSlots(data.defaultSlots || []);
 
       } catch (err: any) {
         setError(err.message);
@@ -120,22 +116,24 @@ export default function VenueDetailPage() {
       }
     };
 
-    if (venueId) {
+    if (venueSlug) {
       fetchVenueDetail();
     }
-  }, [venueId]);
+  }, [venueSlug]);
 
-  // 3. Fetch Data Available Slots
+  // Fetch Data Available Slots
   useEffect(() => {
     const fetchSlots = async () => {
-      if (!selectedCourt?.ID || !selectedDate) return;
+      // PERBAIKAN: Gunakan venueSlug dari params URL, bukan venue?.id
+      if (!selectedCourt?.id || !selectedDate || !venueSlug) return;
 
       setIsLoadingSlots(true);
       setSelectedSlots([]); 
 
       try {
+        // PERBAIKAN: Endpoint URL disesuaikan menggunakan venueSlug
         const response = await apiFetch(
-          `/venues/${venueId}/slots?court_id=${selectedCourt.ID}&date=${selectedDate}`
+          `/venues/${venueSlug}/slots?court_id=${selectedCourt.id}&date=${selectedDate}`
         );
         
         if (response.ok) {
@@ -152,12 +150,9 @@ export default function VenueDetailPage() {
       }
     };
 
-    if (venue) {
-      fetchSlots();
-    }
-  }, [selectedCourt?.ID, selectedDate]); 
+    fetchSlots();
+  }, [selectedCourt?.id, selectedDate, venueSlug]); // PERBAIKAN: Update dependency array
 
-  // Helper Icon Dinamis
   const DynamicIcon = ({ name }: { name: string }) => {
     const IconComponent = (LucideIcons as any)[name] || Info;
     return <IconComponent className="w-8 h-8 text-gray-700 mb-3" />;
@@ -168,11 +163,10 @@ export default function VenueDetailPage() {
     return <IconComponent className="w-5 h-5 text-gray-800 mr-2" />;
   };
 
-  // Helper Icon Spesifik untuk Pembayaran
   const getPaymentIcon = (type: string) => {
     if (type === 'QRIS') return QrCode;
     if (type === 'EWALLET') return Smartphone;
-    return CreditCard; // Default untuk VA atau Transfer Bank
+    return CreditCard;
   };
 
   const toggleSlot = (slot: string) => {
@@ -183,9 +177,9 @@ export default function VenueDetailPage() {
     }
   };
 
-  // --- LOGIKA KALKULASI HARGA (PERBAIKAN) ---
   const platformFee = selectedPayment?.platform_fee || 3000; 
-  const baseCourtPrice = selectedCourt ? selectedCourt.Price * selectedSlots.length : 0;
+  // PERBAIKAN 5: Sesuaikan dengan properti 'price' (huruf kecil)
+  const baseCourtPrice = selectedCourt && selectedCourt.price ? selectedCourt.price * selectedSlots.length : 0;
   const subTotal = baseCourtPrice + platformFee;
   
   let xenditFee = 0;
@@ -200,21 +194,17 @@ export default function VenueDetailPage() {
   
   const grandTotal = subTotal + xenditFee;
 
-  // Handler Submit Pemesanan Akhir
   const handleProceedToPayment = async () => {
     if (!selectedPayment) return;
 
     setIsProcessingBooking(true);
     
-    // Nanti di sini ditambahkan fetch POST ke /api/bookings Golang
-    // Pastikan mengirim req.PaymentMethod berupa selectedPayment.code
     setTimeout(() => {
       setIsProcessingBooking(false);
-      alert(`Simulasi: Berhasil mendapatkan pembayaran ${selectedPayment.code} dari Backend! Lanjut ke halaman status.`);
+      alert(`Hello World! - Simulasi: Berhasil mendapatkan pembayaran ${selectedPayment.code} dari Backend! Lanjut ke halaman status.`);
     }, 2000);
   };
 
-  // --- TAMPILAN LOADING & ERROR ---
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
@@ -236,7 +226,10 @@ export default function VenueDetailPage() {
     );
   }
 
-  const coverImage = venue.Photos && venue.Photos.length > 0 ? venue.Photos[0].Link : "https://via.placeholder.com/800x400";
+  // PERBAIKAN 6: Safe check dengan optional chaining (?.length)
+  const coverImage = venue.photos && venue.photos.length > 0 
+    ? venue.photos[0].link 
+    : "https://placehold.co/800x400/eeeeee/999999.png?text=Tidak+Ada+Foto";
 
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
@@ -251,15 +244,15 @@ export default function VenueDetailPage() {
           }}
         >
           <div className="text-white relative z-10">
-            <h1 className="text-4xl md:text-5xl font-bold mb-3">{venue.Name}</h1>
+            <h1 className="text-4xl md:text-5xl font-bold mb-3">{venue.name}</h1>
             <div className="flex items-center space-x-4 text-sm md:text-base font-medium">
               <span className="flex items-center text-gray-200">
                 <MapPin className="w-4 h-4 mr-1" />
-                {venue.Address?.District || "-"}, {venue.Address?.City || "-"}
+                {venue.address?.district || "-"}, {venue.address?.city || "-"}
               </span>
               <span className="flex items-center bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm">
                 <Star className="w-4 h-4 text-yellow-400 fill-yellow-400 mr-1" />
-                {venue.Rating}/5
+                {venue.rating}/5
               </span>
             </div>
           </div>
@@ -276,41 +269,42 @@ export default function VenueDetailPage() {
             <h2 className="text-2xl font-bold text-gray-900 mb-2 md:mb-0">Deskripsi Venue</h2>
             <p className="text-lg text-gray-600">
               <span className="text-2xl font-bold text-gray-900 border-b-2 border-rose-200 pb-1">
-                Rp {venue.Price?.toLocaleString('id-ID')}
+                Rp {venue.starting_price?.toLocaleString('id-ID') || 0}
               </span>
               <span className="text-sm"> /jam</span>
             </p>
           </div>
 
           <div className="bg-[#FAF7F7] p-6 rounded-2xl text-gray-600 leading-relaxed text-sm md:text-base border border-gray-100">
-            <p className="mb-4">{venue.Description}</p>
+            <p className="mb-4">{venue.description}</p>
           </div>
 
-          {venue.Facilities && venue.Facilities.length > 0 && (
+          {/* PERBAIKAN 7: Safe Check untuk field yang bernilai null */}
+          {venue.facilities && venue.facilities.length > 0 && (
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">Fasilitas Utama</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {venue.Facilities.map((facility) => (
-                  <div key={facility.Name} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center hover:shadow-md transition">
-                    <DynamicIcon name={facility.Icon?.Name || "Info"} />
-                    <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">{facility.Name}</span>
+                {venue.facilities.map((facility, idx) => (
+                  <div key={idx} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center hover:shadow-md transition">
+                    <DynamicIcon name={facility.icon?.name || "Info"} />
+                    <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">{facility.name}</span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {venue.Policies && venue.Policies.length > 0 && (
+          {venue.policies && venue.policies.length > 0 && (
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">Kebijakan Venue</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {venue.Policies.map((policy) => (
-                  <div key={policy.Title} className="bg-[#EBE5E5] p-6 rounded-2xl border border-gray-200">
+                {venue.policies.map((policy, idx) => (
+                  <div key={idx} className="bg-[#EBE5E5] p-6 rounded-2xl border border-gray-200">
                     <div className="flex items-center mb-3">
-                      <DynamicIconSmall name={policy.Icon?.Name || "Info"} />
-                      <h3 className="font-bold text-gray-900">{policy.Title}</h3>
+                      <DynamicIconSmall name={policy.icon?.name || "Info"} />
+                      <h3 className="font-bold text-gray-900">{policy.title}</h3>
                     </div>
-                    <p className="text-sm text-gray-600 leading-relaxed">{policy.Description}</p>
+                    <p className="text-sm text-gray-600 leading-relaxed">{policy.description}</p>
                   </div>
                 ))}
               </div>
@@ -331,15 +325,16 @@ export default function VenueDetailPage() {
                   <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Pilih Lapangan</p>
                   <select 
                     className="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-rose-500 focus:border-rose-500 block p-3 outline-none cursor-pointer"
-                    value={selectedCourt?.ID || ""}
+                    value={selectedCourt?.id || ""}
                     onChange={(e) => {
-                      const selected = venue.Courts.find(c => c.ID === Number(e.target.value));
+                      const selected = venue.courts?.find(c => c.id === Number(e.target.value));
                       if (selected) setSelectedCourt(selected);
                     }}
                   >
-                    {venue.Courts?.map(court => (
-                      <option key={court.ID} value={court.ID}>
-                        {court.Name} - Rp {court.Price.toLocaleString('id-ID')}/jam
+                    {/* PERBAIKAN 8: Pastikan map hanya jalan jika courts ada isinya */}
+                    {venue.courts && venue.courts.map(court => (
+                      <option key={court.id} value={court.id}>
+                        {court.name} - Rp {(court.price || 0).toLocaleString('id-ID')}/jam
                       </option>
                     ))}
                   </select>
@@ -425,7 +420,7 @@ export default function VenueDetailPage() {
                 </div>
 
                 <div className="bg-gray-50 p-4 rounded-2xl mb-6 border border-gray-100">
-                  <p className="text-sm font-semibold text-gray-900">{selectedCourt?.Name}</p>
+                  <p className="text-sm font-semibold text-gray-900">{selectedCourt?.name}</p>
                   <p className="text-xs text-gray-500 mt-1">
                     {selectedDate} • {selectedSlots.join(", ")}
                   </p>

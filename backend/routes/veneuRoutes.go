@@ -12,7 +12,7 @@ func VenueRoutes(api *gin.RouterGroup) {
 	{
 		venue.GET("", controllers.GetVenueListings)
 		venue.GET("/popular", controllers.GetPopularVenues)
-		venue.GET("/:id", controllers.GetVenueDetail)
-		venue.GET("/:id/slots", controllers.GetAvailableSlots)
+		venue.GET("/:slug", controllers.GetVenueDetail)
+		venue.GET("/:slug/slots", controllers.GetAvailableSlots)
 	}
 }

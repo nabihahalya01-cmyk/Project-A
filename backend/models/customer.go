@@ -13,7 +13,7 @@ type Customer struct {
 	// Data Pelanggan
 	LoyaltyPoints int       `gorm:"default:0"`   // Contoh: Poin dari setiap booking
 	Membership    string    `gorm:"default:regular"` // regular, silver, gold
-	FavoriteSport string    // Cabor favorit (Futsal/Badminton)
+	FavoriteSport string    // Category favorit (Futsal/Badminton)
 	
 	// Relasi
 	Bookings      []Booking `gorm:"foreignKey:UserID;references:UserID"`

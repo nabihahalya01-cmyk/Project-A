@@ -8,50 +8,53 @@ import (
 )
 
 type Venue struct {
-	ID      uint `gorm:"primaryKey"`
-	BrandID uint  `gorm:"not null;index"`
-	Brand   Brand `gorm:"foreignKey:BrandID"`
-	CaborID uint `gorm:"not null;index"`
-	Cabor   Cabor `gorm:"foreignKey:CaborID"`
+	ID uint `gorm:"primaryKey"`
 
-	// PERBAIKAN: Menambahkan relasi objek Address
-	AddressID uint    `gorm:"not null"`
-	Address   Address // <--- INI SANGAT PENTING UNTUK PRELOAD GORM
+	// FK ke Field
+	FieldID uint
+	Field   Field `gorm:"foreignKey:FieldID"`
 
-	Name        string `gorm:"size:255;not null"`
-	Slug        string `gorm:"uniqueIndex;not null"`
-	Category    string `gorm:"type:varchar(50);default:'perjam'"` // perjam / peranak
-	IsFeatured  bool   `gorm:"default:false"`
-	TotalReview int    `gorm:"default:0"`
-	ViewCount   int    `gorm:"default:0"`
-	PopularScore float64 `gorm:"default:0"`
+	CategoryID uint
+	Category   Category `gorm:"foreignKey:CategoryID"`
+
+	Name string
+	Slug string `gorm:"unique"`
+
+	BookingType string
+	IsFeatured  bool
+
+	TotalReview uint
+	ViewCount   uint
+	PopularScore float64
 
 	PhoneNumber *string
 	Instagram   *string
 	Whatsapp    *string
 
-	Price          float64 `gorm:"not null"`
-	Discount       float64 `gorm:"default:0"`
-	CapacityPeople int     `gorm:"default:0"`
-	Rating         float32 `gorm:"default:0"`
-	Description    string  `gorm:"type:text"`
-	GmapsLink      *string `gorm:"type:text"`
-	Status         string  `gorm:"type:varchar(20);default:'active'"` // active / inactive
+	Price          int
+	Discount       int
+	CapacityPeople int
+	Rating         float64
+	Description    string
 
-	// Relasi
+	GmapsLink *string
+	Status    string
+
+	// RELATIONS
 	Courts           []Court           `gorm:"foreignKey:VenueID"`
 	OperationalTimes []OperationalTime `gorm:"foreignKey:VenueID"`
 	Photos           []PhotoVenue      `gorm:"foreignKey:VenueID"`
-	Addons           []VenueAddon      `gorm:"foreignKey:VenueID"`
-	Facilities       []Facility        `gorm:"many2many:venue_facilities;"`
-	Policies         []Policy          `gorm:"many2many:venue_policies;"`
-	Comments         []Comment         `gorm:"foreignKey:VenueID"`
+	VenueAddons      []VenueAddon      `gorm:"foreignKey:VenueID"`
+
+	Facilities []Facility `gorm:"many2many:venue_facilities;"`
+	Policies   []Policy   `gorm:"many2many:venue_policies;"`
+
+	Comments []Comment `gorm:"foreignKey:VenueID"`
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
-
 type Address struct {
 	ID        uint     `gorm:"primaryKey"`
 	Province  string   `gorm:"size:100;not null"`
@@ -63,12 +66,18 @@ type Address struct {
 }
 
 type Court struct {
-	ID          uint    `gorm:"primaryKey"`
-	VenueID     uint    `gorm:"not null;index"`
-	Name        string  `gorm:"size:100;not null"` // Contoh: Lapangan A, Lapangan B
-	Price       float64 `gorm:"not null"`
-	Description *string
-	IsActive    bool `gorm:"default:true"`
+	ID uint `gorm:"primaryKey"`
+
+	VenueID uint
+	Venue   Venue `gorm:"foreignKey:VenueID"`
+
+	Name  string
+	Price int
+	Status string
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
 type OperationalTime struct {
@@ -86,6 +95,29 @@ type PhotoVenue struct {
 	Link      string `gorm:"type:text;not null"`
 	IsPrimary bool   `gorm:"default:false"`
 	SortOrder int    `gorm:"default:0"`
+}
+
+type Field struct {
+	ID uint `gorm:"primaryKey"`
+
+	BrandID uint
+	Brand   Brand `gorm:"foreignKey:BrandID"`
+
+	Name string
+	Slug string `gorm:"unique"`
+
+	AddressID uint
+	Address   Address `gorm:"foreignKey:AddressID"`
+
+	Description *string
+	IsActive    bool
+
+	// RELATION
+	Venues []Venue `gorm:"foreignKey:FieldID"`
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
 // ==========================================
@@ -106,7 +138,7 @@ func (p *PhotoVenue) BeforeCreate(tx *gorm.DB) (err error) {
 func (c *Court) AfterSave(tx *gorm.DB) (err error) {
 	var minPrice float64
 
-	// 1. Cari harga terendah dari semua court di venue yang sama
+	// cari harga court termurah dalam venue yang sama
 	err = tx.Model(&Court{}).
 		Where("venue_id = ?", c.VenueID).
 		Select("MIN(price)").
@@ -116,7 +148,7 @@ func (c *Court) AfterSave(tx *gorm.DB) (err error) {
 		return err
 	}
 
-	// 2. Update starting price di tabel Venue
+	// update starting price di tabel venues
 	return tx.Model(&Venue{}).
 		Where("id = ?", c.VenueID).
 		Update("price", minPrice).Error

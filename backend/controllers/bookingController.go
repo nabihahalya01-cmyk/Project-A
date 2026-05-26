@@ -40,7 +40,7 @@ func CreateBooking(c *gin.Context) {
 
 	// 4. Kalkulasi Harga Final
 	slotsCount := float64(len(req.SelectedSlots))
-	basePrice := court.Price * slotsCount
+	basePrice := float64(court.Price) * slotsCount
 	subTotal := basePrice + paymentMethod.PlatformFee
 
 	var xenditFee float64

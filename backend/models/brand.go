@@ -9,19 +9,18 @@ import (
 type Brand struct {
 	ID uint `gorm:"primaryKey"`
 
-	OwnerID uint  `gorm:"not null;index"`
+	OwnerID uint
 	Owner   Owner `gorm:"foreignKey:OwnerID"`
 
-	Name string `gorm:"size:255;not null"`
-	Slug string `gorm:"uniqueIndex;not null"`
-
-	Logo       *string
-	Banner     *string
+	Name        string
+	Slug        string `gorm:"unique"`
+	Logo        *string
+	Banner      *string
 	Description *string
+	IsVerified  bool
 
-	IsVerified bool `gorm:"default:false"`
-
-	Venues []Venue `gorm:"foreignKey:BrandID"`
+	// RELATION
+	Fields []Field `gorm:"foreignKey:BrandID"`
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
