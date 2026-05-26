@@ -19,6 +19,7 @@ func RunSeeder(db *gorm.DB) {
 		seedRoles(tx)
 		seedUsers(tx)
 		seedOwners(tx)
+		seedCustomers(tx) // PERBAIKAN 1: Panggil seeder customer di sini
 
 		seedTypeCategories(tx)
 		seedCategories(tx)
@@ -221,6 +222,48 @@ func seedOwners(db *gorm.DB) {
 	}
 
 	log.Println("Seeder owner berhasil dijalankan!")
+}
+
+// ======================================================
+// FIX: SEED CUSTOMERS
+// ======================================================
+func seedCustomers(db *gorm.DB) {
+	var customerUser models.User
+
+	// 1. Cari user dengan email customer@example.com yang dibuat di seedUsers
+	if err := db.
+		Where("email = ?", "customer@example.com").
+		First(&customerUser).Error; err != nil {
+		log.Println("Customer user tidak ditemukan")
+		return
+	}
+
+	var existing models.Customer
+
+	// 2. Cek apakah record profile customer untuk user ini sudah ada
+	err := db.
+		Where("user_id = ?", customerUser.ID).
+		First(&existing).Error
+
+	if err == nil {
+		log.Println("Customer profile sudah ada")
+		return
+	}
+
+	// 3. Jika belum ada, buat data barunya
+	customer := models.Customer{
+		UserID:        customerUser.ID,
+		LoyaltyPoints: 100, // Berikan poin awal (opsional)
+		Membership:    "regular",
+		FavoriteSport: "Badminton",
+	}
+
+	if err := db.Create(&customer).Error; err != nil {
+		log.Println("Gagal create customer profile:", err)
+		return
+	}
+
+	log.Println("Seeder customer profile berhasil dijalankan!")
 }
 
 // ======================================================
@@ -441,7 +484,6 @@ func seedBrands(db *gorm.DB) {
 // ======================================================
 // VENUE
 // ======================================================
-
 func seedVenue(db *gorm.DB) {
 
 	wifiWeb := "Wifi"
@@ -464,15 +506,9 @@ func seedVenue(db *gorm.DB) {
 	}
 
 	for _, icon := range icons {
-
 		var existing models.Icon
-
-		err := db.
-			Where("icon_key = ?", icon.IconKey).
-			First(&existing).Error
-
+		err := db.Where("icon_key = ?", icon.IconKey).First(&existing).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-
 			if err := db.Create(&icon).Error; err != nil {
 				log.Println("Gagal create icon:", err)
 			}
@@ -487,54 +523,32 @@ func seedVenue(db *gorm.DB) {
 	db.Where("icon_key = ?", "parking").First(&parkingIcon)
 	db.Where("icon_key = ?", "no-smoking").First(&noSmokingIcon)
 
-	// =====================================================
-	// CATEGORY
-	// =====================================================
-
 	var futsalCategory models.Category
-
-	if err := db.
-		Where("slug = ?", "futsal").
-		First(&futsalCategory).Error; err != nil {
-
+	if err := db.Where("slug = ?", "futsal").First(&futsalCategory).Error; err != nil {
 		log.Println("Category futsal tidak ditemukan")
 		return
 	}
 
-	// =====================================================
-	// FACILITIES
-	// =====================================================
+	var badmintonCategory models.Category
+	if err := db.Where("slug = ?", "badminton").First(&badmintonCategory).Error; err != nil {
+		log.Println("Category badminton tidak ditemukan")
+		return
+	}
 
 	facilities := []models.Facility{
-		{
-			IconID: wifiIcon.ID,
-			Name:   "Free WiFi",
-		},
-		{
-			IconID: parkingIcon.ID,
-			Name:   "Area Parkir",
-		},
+		{IconID: wifiIcon.ID, Name: "Free WiFi"},
+		{IconID: parkingIcon.ID, Name: "Area Parkir"},
 	}
 
 	for _, facility := range facilities {
-
 		var existing models.Facility
-
-		err := db.
-			Where("name = ?", facility.Name).
-			First(&existing).Error
-
+		err := db.Where("name = ?", facility.Name).First(&existing).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-
 			if err := db.Create(&facility).Error; err != nil {
 				log.Println("Gagal create facility:", err)
 			}
 		}
 	}
-
-	// =====================================================
-	// POLICY
-	// =====================================================
 
 	policy := models.Policy{
 		IconID:      noSmokingIcon.ID,
@@ -543,25 +557,15 @@ func seedVenue(db *gorm.DB) {
 	}
 
 	var existingPolicy models.Policy
-
-	err := db.
-		Where("title = ?", policy.Title).
-		First(&existingPolicy).Error
-
+	err := db.Where("title = ?", policy.Title).First(&existingPolicy).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-
 		if err := db.Create(&policy).Error; err != nil {
 			log.Println("Gagal create policy:", err)
 		}
 	}
 
-	// =====================================================
-	// ADDRESS
-	// =====================================================
-
 	lat := -7.983908
 	long := 112.621391
-
 	address := models.Address{
 		Province:  "Jawa Timur",
 		City:      "Malang",
@@ -572,41 +576,22 @@ func seedVenue(db *gorm.DB) {
 	}
 
 	var existingAddress models.Address
-
-	err = db.
-		Where("detail = ?", address.Detail).
-		First(&existingAddress).Error
-
+	err = db.Where("detail = ?", address.Detail).First(&existingAddress).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-
 		if err := db.Create(&address).Error; err != nil {
 			log.Println("Gagal create address:", err)
 			return
 		}
-
 		existingAddress = address
 	}
 
-	// =====================================================
-	// BRAND
-	// =====================================================
-
 	var brand models.Brand
-
-	if err := db.
-		Where("slug = ?", "luminous-sport-center").
-		First(&brand).Error; err != nil {
-
+	if err := db.Where("slug = ?", "luminous-sport-center").First(&brand).Error; err != nil {
 		log.Println("Brand tidak ditemukan")
 		return
 	}
 
-	// =====================================================
-	// FIELD (NEW)
-	// =====================================================
-
 	fieldDescription := "Lapangan indoor utama yang bisa digunakan untuk beberapa kategori olahraga"
-
 	field := models.Field{
 		BrandID:     brand.ID,
 		AddressID:   existingAddress.ID,
@@ -616,140 +601,84 @@ func seedVenue(db *gorm.DB) {
 	}
 
 	var existingField models.Field
-
-	err = db.
-		Where("brand_id = ?", brand.ID).
-		Where("name = ?", field.Name).
-		First(&existingField).Error
-
+	err = db.Where("brand_id = ?", brand.ID).Where("name = ?", field.Name).First(&existingField).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-
 		if err := db.Create(&field).Error; err != nil {
 			log.Println("Gagal create field:", err)
 			return
 		}
-
 		existingField = field
-
-		log.Println("Field berhasil dibuat!")
 	}
-
-	// =====================================================
-	// VENUE
-	// =====================================================
 
 	gmaps := "https://maps.google.com/?q=-7.983908,112.621391"
 	phone := "081234567890"
 	instagram := "@luminousfutsal"
 
-	venue := models.Venue{
-		FieldID:       existingField.ID,
-		CategoryID:    futsalCategory.ID,
-		Name:          "Luminous Futsal Arena",
-		Slug:          "luminous-futsal-arena",
-		BookingType:   "perjam",
-		IsFeatured:    true,
-		PhoneNumber:   &phone,
-		Instagram:     &instagram,
-		Price:         150000,
-		CapacityPeople: 15,
-		Description:   "Lapangan futsal standar internasional",
-		GmapsLink:     &gmaps,
-		Status:        "active",
-	}
-
-	var existingVenue models.Venue
-
-	err = db.
-		Where("slug = ?", venue.Slug).
-		First(&existingVenue).Error
-
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-
-		if err := db.Create(&venue).Error; err != nil {
-			log.Println("Gagal create venue:", err)
-			return
-		}
-
-		existingVenue = venue
-		log.Println("Venue berhasil dibuat!")
-	}
-
-	//
-	// =====================================================
-	// OPERATIONAL TIMES
-	// =====================================================
-	//
-
-	operationalTimes := []models.OperationalTime{
+	venues := []models.Venue{
 		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 0, // Minggu
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
+			FieldID:        existingField.ID,
+			CategoryID:     futsalCategory.ID,
+			Name:           "Luminous Futsal Arena",
+			Slug:           "luminous-futsal-arena",
+			BookingType:    "perjam",
+			IsFeatured:     true,
+			PhoneNumber:    &phone,
+			Instagram:      &instagram,
+			Price:          150000,
+			CapacityPeople: 15,
+			Description:    "Lapangan futsal standar internasional",
+			GmapsLink:      &gmaps,
+			Status:         "active",
 		},
 		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 1, // Senin
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
-		},
-		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 2, // Selasa
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
-		},
-		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 3, // Rabu
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
-		},
-		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 4, // Kamis
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
-		},
-		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 5, // Jumat
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
-		},
-		{
-			VenueID:   existingVenue.ID,
-			DayOfWeek: 6, // Sabtu
-			OpenTime:  "08:00",
-			CloseTime: "23:00",
-			IsClosed:  false,
+			FieldID:        existingField.ID,
+			CategoryID:     badmintonCategory.ID,
+			Name:           "Luminous Badminton Hall",
+			Slug:           "luminous-badminton-hall",
+			BookingType:    "perjam",
+			IsFeatured:     false,
+			PhoneNumber:    &phone,
+			Instagram:      &instagram,
+			Price:          60000,
+			CapacityPeople: 4,
+			Description:    "Lapangan badminton karpet vinyl berkualitas",
+			GmapsLink:      &gmaps,
+			Status:         "active",
 		},
 	}
 
-	for _, op := range operationalTimes {
-
-		var existing models.OperationalTime
-
-		err := db.
-			Where("venue_id = ?", op.VenueID).
-			Where("day_of_week = ?", op.DayOfWeek).
-			First(&existing).Error
+	for _, v := range venues {
+		var existingVenue models.Venue
+		err = db.Where("slug = ?", v.Slug).First(&existingVenue).Error
 
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-
-			if err := db.Create(&op).Error; err != nil {
-				log.Println("Gagal create operational time:", err)
+			if err := db.Create(&v).Error; err != nil {
+				log.Println("Gagal create venue:", err)
 				continue
 			}
+			existingVenue = v
+			log.Println("Venue berhasil dibuat:", v.Name)
+		}
 
-			log.Printf("Operational time hari %d berhasil dibuat\n", op.DayOfWeek)
+		for day := 0; day <= 6; day++ {
+			op := models.OperationalTime{
+				VenueID:   existingVenue.ID,
+				DayOfWeek: day,
+				OpenTime:  "08:00",
+				CloseTime: "23:00",
+				IsClosed:  false,
+			}
+
+			var existingOp models.OperationalTime
+			err := db.Where("venue_id = ?", op.VenueID).
+				Where("day_of_week = ?", op.DayOfWeek).
+				First(&existingOp).Error
+
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := db.Create(&op).Error; err != nil {
+					log.Println("Gagal create operational time:", err)
+				}
+			}
 		}
 	}
 
@@ -762,49 +691,42 @@ func seedVenue(db *gorm.DB) {
 
 func seedCourts(db *gorm.DB) {
 
-	// cari venue dulu
-	var venue models.Venue
+	venueSlugs := []string{"luminous-futsal-arena", "luminous-badminton-hall"}
 
-	if err := db.
-		Where("slug = ?", "luminous-futsal-arena").
-		First(&venue).Error; err != nil {
+	for _, slug := range venueSlugs {
+		var venue models.Venue
+		if err := db.Where("slug = ?", slug).First(&venue).Error; err != nil {
+			log.Printf("Venue %s tidak ditemukan untuk court\n", slug)
+			continue
+		}
 
-		log.Println("Venue tidak ditemukan untuk court")
-		return
-	}
+		var courts []models.Court
 
-	courts := []models.Court{
-		{
-			VenueID: venue.ID,
-			Name:    "Lapangan A",
-			Price:   150000,
-			Status:  "active",
-		},
-		{
-			VenueID: venue.ID,
-			Name:    "Lapangan B",
-			Price:   160000,
-			Status:  "active",
-		},
-	}
-
-	for _, court := range courts {
-
-		var existing models.Court
-
-		err := db.
-			Where("venue_id = ?", court.VenueID).
-			Where("name = ?", court.Name).
-			First(&existing).Error
-
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-
-			if err := db.Create(&court).Error; err != nil {
-				log.Println("Gagal create court:", err)
-				continue
+		if slug == "luminous-futsal-arena" {
+			courts = []models.Court{
+				{VenueID: venue.ID, Name: "Lapangan Futsal A", Price: 150000, Status: "active"},
+				{VenueID: venue.ID, Name: "Lapangan Futsal B", Price: 160000, Status: "active"},
 			}
+		} else if slug == "luminous-badminton-hall" {
+			courts = []models.Court{
+				{VenueID: venue.ID, Name: "Lapangan Badminton 1", Price: 60000, Status: "active"},
+				{VenueID: venue.ID, Name: "Lapangan Badminton 2", Price: 60000, Status: "active"},
+			}
+		}
 
-			log.Println("Court berhasil dibuat:", court.Name)
+		for _, court := range courts {
+			var existing models.Court
+			err := db.Where("venue_id = ?", court.VenueID).
+				Where("name = ?", court.Name).
+				First(&existing).Error
+
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := db.Create(&court).Error; err != nil {
+					log.Println("Gagal create court:", err)
+					continue
+				}
+				log.Printf("Court [%s] berhasil dibuat untuk %s\n", court.Name, venue.Name)
+			}
 		}
 	}
 

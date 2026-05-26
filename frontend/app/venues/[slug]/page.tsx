@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { 
   MapPin, Star, ShieldAlert, Calendar, ShieldCheck, 
   Loader2, Info, ArrowLeft, QrCode, CreditCard, Smartphone
@@ -9,13 +9,13 @@ import {
 import * as LucideIcons from "lucide-react";
 
 import { apiFetch } from "@/src/services/apiService"; 
+import { useValidate } from "@/src/services/useValidate";
 
 interface IconType {
-  name?: string; // Menyesuaikan dengan backend (jika ada)
+  name?: string; 
   link?: string;
 }
 
-// PERBAIKAN 1: Menyesuaikan penamaan property agar sesuai dengan response JSON Backend
 interface Court {
   id: number;
   name: string;
@@ -33,7 +33,7 @@ interface VenueData {
   facilities: { name: string; icon: IconType }[] | null;
   policies: { title: string; description: string; icon: IconType }[] | null;
   courts: Court[] | null;
-  defaultSlots?: string[]; // Jika ada dari backend, pastikan penamaannya juga benar
+  defaultSlots?: string[]; 
 }
 
 interface PaymentMethod {
@@ -48,7 +48,12 @@ interface PaymentMethod {
 
 export default function VenueDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const venueSlug = params.slug;
+
+  // PERBAIKAN 2: Panggil hook auth. 
+  // 'user' akan bernilai data user jika sudah login, atau 'null' jika belum login.
+  const { user } = useValidate(); 
 
   const [venue, setVenue] = useState<VenueData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -66,6 +71,7 @@ export default function VenueDetailPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod | null>(null);
 
+  // Fetch Payment Methods
   useEffect(() => {
     const fetchPaymentMethods = async () => {
       try {
@@ -85,6 +91,7 @@ export default function VenueDetailPage() {
     fetchPaymentMethods();
   }, []);
 
+  // Fetch Venue Detail
   useEffect(() => {
     const fetchVenueDetail = async () => {
       try {
@@ -95,14 +102,10 @@ export default function VenueDetailPage() {
         }
 
         const json = await response.json();
-        
-        // PERBAIKAN 2: Pastikan mengambil dari json.data (atau sesuaikan dengan format backend)
-        // Tergantung backend, terkadang datanya langsung json, terkadang json.data
         const data: VenueData = json.data || json; 
 
         setVenue(data);
         
-        // PERBAIKAN 3: Sesuaikan dengan key lowercase 'courts'
         if (data.courts && data.courts.length > 0) {
           setSelectedCourt(data.courts[0]);
         }
@@ -121,17 +124,15 @@ export default function VenueDetailPage() {
     }
   }, [venueSlug]);
 
-  // Fetch Data Available Slots
+  // Fetch Available Slots
   useEffect(() => {
-    const fetchSlots = async () => {
-      // PERBAIKAN: Gunakan venueSlug dari params URL, bukan venue?.id
-      if (!selectedCourt?.id || !selectedDate || !venueSlug) return;
+    if (!selectedCourt?.id || !selectedDate || !venueSlug) return;
 
+    const fetchSlots = async () => {
       setIsLoadingSlots(true);
       setSelectedSlots([]); 
 
       try {
-        // PERBAIKAN: Endpoint URL disesuaikan menggunakan venueSlug
         const response = await apiFetch(
           `/venues/${venueSlug}/slots?court_id=${selectedCourt.id}&date=${selectedDate}`
         );
@@ -151,7 +152,7 @@ export default function VenueDetailPage() {
     };
 
     fetchSlots();
-  }, [selectedCourt?.id, selectedDate, venueSlug]); // PERBAIKAN: Update dependency array
+  }, [selectedCourt?.id, selectedDate, venueSlug]); 
 
   const DynamicIcon = ({ name }: { name: string }) => {
     const IconComponent = (LucideIcons as any)[name] || Info;
@@ -178,7 +179,6 @@ export default function VenueDetailPage() {
   };
 
   const platformFee = selectedPayment?.platform_fee || 3000; 
-  // PERBAIKAN 5: Sesuaikan dengan properti 'price' (huruf kecil)
   const baseCourtPrice = selectedCourt && selectedCourt.price ? selectedCourt.price * selectedSlots.length : 0;
   const subTotal = baseCourtPrice + platformFee;
   
@@ -187,7 +187,9 @@ export default function VenueDetailPage() {
     if (selectedPayment.fee_type === 'FLAT') {
       xenditFee = selectedPayment.fee_amount;
     } else if (selectedPayment.fee_type === 'PERCENTAGE') {
-      const totalWithFee = subTotal / (1 - selectedPayment.fee_amount);
+      // PERBAIKAN 3: Proteksi jika nilai persentase dikirim dalam bentuk puluhan (misal: 2 artinya 2%, bukan 200%)
+      const rate = selectedPayment.fee_amount > 1 ? selectedPayment.fee_amount / 100 : selectedPayment.fee_amount;
+      const totalWithFee = subTotal / (1 - rate);
       xenditFee = totalWithFee - subTotal;
     }
   }
@@ -195,14 +197,61 @@ export default function VenueDetailPage() {
   const grandTotal = subTotal + xenditFee;
 
   const handleProceedToPayment = async () => {
-    if (!selectedPayment) return;
+    if (!user) {
+      alert("Silakan login terlebih dahulu untuk melakukan pemesanan.");
+      router.push(`/login?redirect=/venue/${venueSlug}`);
+      return;
+    }
 
-    setIsProcessingBooking(true);
-    
-    setTimeout(() => {
+    if (!venue || !selectedPayment || !selectedCourt || selectedSlots.length === 0) {
+      return;
+    }
+
+    try {
+      setIsProcessingBooking(true);
+
+      const response = await apiFetch("/bookings", {
+        method: "POST",
+        body: JSON.stringify({
+          userId: user.id,
+          venueId: venue.id,
+          courtId: selectedCourt.id,
+          selectedDate: selectedDate,
+          selectedSlots: selectedSlots,
+          paymentMethod: selectedPayment.code,
+        }),
+      });
+
+      const json = await response.json();
+
+      // Penanganan khusus untuk status 403 (Pending Booking)
+      if (response.status === 403) {
+        alert(json.error || "Anda memiliki transaksi yang belum selesai.");
+        router.push(`/payment/${json.booking_id}`);
+        return;
+      }
+
+      // Penanganan token kedaluwarsa
+      if (response.status === 401) {
+        router.push(`/login?redirect=/venue/${venueSlug}`);
+        return;
+      }
+
+      // Penanganan error umum lainnya
+      if (!response.ok) {
+        throw new Error(json.error || "Gagal membuat booking");
+      }
+
+      // Jika sukses
+      const bookingId = json.data.booking_id;
+      router.push(`/payment/${bookingId}`);
+
+    } catch (err: any) {
+      // Menangani error dari throw new Error atau masalah koneksi
+      alert(err.message || "Terjadi kesalahan saat memproses booking");
+    } finally {
       setIsProcessingBooking(false);
-      alert(`Hello World! - Simulasi: Berhasil mendapatkan pembayaran ${selectedPayment.code} dari Backend! Lanjut ke halaman status.`);
-    }, 2000);
+    }
   };
 
   if (isLoading) {
@@ -226,7 +275,6 @@ export default function VenueDetailPage() {
     );
   }
 
-  // PERBAIKAN 6: Safe check dengan optional chaining (?.length)
   const coverImage = venue.photos && venue.photos.length > 0 
     ? venue.photos[0].link 
     : "https://placehold.co/800x400/eeeeee/999999.png?text=Tidak+Ada+Foto";
@@ -279,7 +327,6 @@ export default function VenueDetailPage() {
             <p className="mb-4">{venue.description}</p>
           </div>
 
-          {/* PERBAIKAN 7: Safe Check untuk field yang bernilai null */}
           {venue.facilities && venue.facilities.length > 0 && (
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">Fasilitas Utama</h2>
@@ -312,7 +359,7 @@ export default function VenueDetailPage() {
           )}
         </div>
 
-        {/* Kolom Kanan: WIDGET 2 STEP (PEMILIHAN & PEMBAYARAN) */}
+        {/* Kolom Kanan: WIDGET 2 STEP */}
         <div className="col-span-1">
           <div className="sticky top-8 bg-white p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-gray-100 overflow-hidden">
             
@@ -331,7 +378,6 @@ export default function VenueDetailPage() {
                       if (selected) setSelectedCourt(selected);
                     }}
                   >
-                    {/* PERBAIKAN 8: Pastikan map hanya jalan jika courts ada isinya */}
                     {venue.courts && venue.courts.map(court => (
                       <option key={court.id} value={court.id}>
                         {court.name} - Rp {(court.price || 0).toLocaleString('id-ID')}/jam
@@ -374,6 +420,7 @@ export default function VenueDetailPage() {
                         return (
                           <button
                             key={slot}
+                            type="button"
                             onClick={() => toggleSlot(slot)}
                             className={`py-2 text-sm font-medium rounded-xl transition-all border ${
                               isSelected 
@@ -397,6 +444,7 @@ export default function VenueDetailPage() {
                 </div>
 
                 <button 
+                  type="button"
                   disabled={selectedSlots.length === 0 || paymentMethods.length === 0}
                   onClick={() => setBookingStep('CHECKOUT')}
                   className="w-full bg-[#FFD6D6] hover:bg-[#ffc2c2] text-rose-900 font-bold py-4 rounded-2xl transition disabled:opacity-50 disabled:cursor-not-allowed"
@@ -411,6 +459,7 @@ export default function VenueDetailPage() {
               <div className="animate-in fade-in slide-in-from-left-4 duration-300">
                 <div className="flex items-center mb-6">
                   <button 
+                    type="button"
                     onClick={() => setBookingStep('SELECTION')}
                     className="p-2 -ml-2 mr-2 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-full transition"
                   >
@@ -481,6 +530,7 @@ export default function VenueDetailPage() {
                 </div>
 
                 <button 
+                  type="button"
                   onClick={handleProceedToPayment}
                   disabled={isProcessingBooking || !selectedPayment}
                   className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-4 rounded-2xl transition disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center"

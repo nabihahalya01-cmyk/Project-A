@@ -52,6 +52,7 @@ func SyncDatabase() {
 		// 6. TRANSAKSI (Bergantung pada User, Venue, Court, dll)
 		// ==========================================
 		&models.Booking{},
+		&models.BookingSlot{},
 		&models.BookingItem{},
 
 		// ==========================================

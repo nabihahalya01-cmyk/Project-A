@@ -53,11 +53,12 @@ func main() {
 	// REGISTER ROUTES
 	// ==========================================
 
-	routes.AuthRoutes(router)
 	router.POST("/upload-test", controllers.UploadTest)
 
 	api := router.Group("/api")
 	{
+		routes.AuthRoutes(api)
+		routes.BookingRoutes(api)
 		routes.VenueRoutes(api)
 		routes.PaymentRoutes(api)
 		routes.CategoryRoutes(api)

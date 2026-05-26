@@ -29,3 +29,39 @@ func GetActivePaymentMethods(c *gin.Context) {
 		"data":   paymentMethods,
 	})
 }
+
+
+func GetBookingPayment(c *gin.Context) {
+	bookingID := c.Param("bookingId")
+	var booking models.Booking
+
+	err := initializers.DB.
+		Where("order_id = ?", bookingID).
+		First(&booking).Error
+
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"error": "Booking tidak ditemukan",
+		})
+
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Berhasil mengambil pembayaran",
+		"data": gin.H{
+			"booking_id": booking.OrderID,
+			"booking_status": booking.Status,
+			"payment_status": booking.PaymentStatus,
+			"amount": booking.TotalAmount,
+			"payment": gin.H{
+				"provider": booking.PaymentProvider,
+				"channel": booking.PaymentChannel,
+				"va_number": booking.VANumber,
+				"qr_string": booking.QRString,
+				"checkout_url": booking.CheckoutURL,
+				"expired_at": booking.PaymentExpiry,
+			},
+		},
+	})
+}

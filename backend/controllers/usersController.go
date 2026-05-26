@@ -105,53 +105,40 @@ func Login(c *gin.Context) {
 }
 
 func Validate(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"message": "I'm Logged in",
-	})
+    // 1. Ambil ID user dari context yang sudah di-set middleware
+    userData, exists := c.Get("user")
+    if !exists {
+        c.AbortWithStatus(http.StatusUnauthorized)
+        return
+    }
+    user := userData.(models.User)
+
+    // 2. Query ulang user dengan Preload Role dan Permission
+    // Menggunakan Preload agar data relasi ikut terambil
+    var fullUser models.User
+    err := initializers.DB.Preload("Role.Permissions").First(&fullUser, user.ID).Error
+    if err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat data user"})
+        return
+    }
+
+    // 3. Format data Role dan Permission untuk dikirim
+    var permissions []string
+    for _, p := range fullUser.Role.Permissions {
+        permissions = append(permissions, p.Name) // Misalnya nama permission: "create_booking"
+    }
+
+    c.JSON(http.StatusOK, gin.H{
+        "message": "I'm Logged in",
+        "user": gin.H{
+            "id":    fullUser.ID,
+            "name":  fullUser.Name,
+            "email": fullUser.Email,
+            "role":  fullUser.Role.Name, // Misal: "ADMIN" atau "CUSTOMER"
+            "permissions": permissions,  // Array list permission
+        },
+    })
 }
-
-
-// func RefreshToken(c *gin.Context) {
-// 	refreshToken, err := c.Cookie("RefreshT")
-// 	if err != nil {
-// 		c.AbortWithStatus(http.StatusUnauthorized)
-// 		return
-// 	}
-
-// 	token, err := jwt.ParseWithClaims(refreshToken, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
-// 		return []byte(os.Getenv("SECRET")), nil
-// 	})
-
-// 	if err != nil || !token.Valid {
-// 		c.AbortWithStatus(http.StatusUnauthorized)
-// 		return
-// 	}
-
-// 	claims := token.Claims.(*jwt.RegisteredClaims)
-
-// 	accessExpStr := os.Getenv("ACCESS_TOKEN")
-
-// 	accessExpInt, err := strconv.Atoi(accessExpStr)
-// 	if err != nil {
-// 		accessExpInt = 30
-// 	}
-
-// 	// buat access token baru
-// 	newAccessClaims := jwt.RegisteredClaims{
-// 		Subject:   claims.Subject,
-// 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(accessExpInt) * time.Minute)),
-// 		IssuedAt:  jwt.NewNumericDate(time.Now()),
-// 	}
-
-// 	newToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, newAccessClaims).
-// 		SignedString([]byte(os.Getenv("SECRET")))
-
-// 	c.SetCookie("Authorization", newToken, accessExpInt * 60, "", "", false, true)
-
-// 	c.JSON(200, gin.H{
-// 		"message": "token refreshed",
-// 	})
-// }
 
 func RefreshToken(c *gin.Context) {
     // 1. Ambil Refresh Token dari Cookie

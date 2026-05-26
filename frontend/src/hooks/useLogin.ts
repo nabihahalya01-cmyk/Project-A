@@ -15,7 +15,7 @@ export const useLogin = () => {
     setIsLoading(true);
 
     try {
-      const res = await apiFetch("/login", {
+      const res = await apiFetch("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });

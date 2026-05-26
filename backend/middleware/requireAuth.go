@@ -16,41 +16,6 @@ type MyCustomClaims struct {
 	jwt.RegisteredClaims
 }
 
-// func RequireAuth(c *gin.Context) {
-// 	tokenString, err := c.Cookie("Authorization")
-
-// 	if err != nil {
-// 		c.AbortWithStatus(http.StatusUnauthorized)
-// 	}
-
-// 	token, err := jwt.ParseWithClaims(tokenString, &MyCustomClaims{}, func(token *jwt.Token) (any, error) {
-// 		return []byte(os.Getenv("SECRET")), nil
-// 	}, jwt.WithLeeway(5*time.Second))
-	
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	} else if claims, ok := token.Claims.(*MyCustomClaims); ok {
-// 		if claims.ExpiresAt != nil && claims.ExpiresAt.Time.Before(time.Now()) {
-// 			c.AbortWithStatus(http.StatusUnauthorized)
-// 			return
-// 		}
-
-// 		var user models.User
-// 		initializers.DB.First(&user, claims.Subject)
-// 		if user.ID == 0 {
-// 			c.AbortWithStatus(http.StatusUnauthorized)
-// 			return
-// 		}
-
-// 		c.Set("user", user)
-
-
-// 		c.Next()
-// 	} else {
-// 		c.AbortWithStatus(http.StatusUnauthorized)
-// 	}
-// }
-
 func RequireAuth(c *gin.Context) {
 	tokenString, err := c.Cookie("Authorization")
 	if err != nil {

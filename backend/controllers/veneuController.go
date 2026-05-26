@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"fmt"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -33,12 +34,11 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 
 	// 1. Ambil Jam Operasional
 	var opTime models.OperationalTime
-	if err := initializers.DB.
-		Where("venue_id = ? AND day_of_week = ?", venueID, dayOfWeek).
-		First(&opTime).Error; err != nil {
-		return availableSlots
-	}
 
+	err := initializers.DB.
+		Where("venue_id = ? AND day_of_week = ?", venueID, dayOfWeek).
+		First(&opTime).Error
+	
 	if opTime.IsClosed {
 		return availableSlots
 	}
@@ -56,8 +56,17 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 		Find(&bookings)
 
 	// 3. Kalkulasi slot
-	openHour, _ := time.Parse("15:04", opTime.OpenTime)
-	closeHour, _ := time.Parse("15:04", opTime.CloseTime)
+	openHour, err := time.Parse("15:04", opTime.OpenTime)
+	if err != nil {
+		fmt.Println("open parse error", err)
+		return availableSlots
+	}
+
+	closeHour, err := time.Parse("15:04", opTime.CloseTime)
+	if err != nil {
+		fmt.Println("close parse error", err)
+		return availableSlots
+	}
 
 	for t := openHour; t.Before(closeHour); t = t.Add(time.Hour) {
 		slotStr := t.Format("15:04")
