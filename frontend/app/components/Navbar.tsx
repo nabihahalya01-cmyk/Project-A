@@ -4,10 +4,20 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { ShoppingCart, User } from "lucide-react";
 
 export default function Navbar() {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+
+  // Contoh
+  const [userData, setUserData] = useState({
+    name: "Madeyang Abby Prabowo",
+    profilePicture: null,
+  });
+
+  const initial = userData.name ? userData.name.charAt(0).toUpperCase() : "U";
 
   useEffect(() => {
     const handleScroll = () => {
@@ -48,12 +58,28 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* <button className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 text-brand-navy px-6 py-2 rounded-full font-medium text-normal transition-all shadow-sm">
-          Login | Daftar
-        </button> */}
-        <Link href="/login" className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 hover:scale-105 text-brand-maroon px-6 py-2 rounded-full text-normal transition-all shadow-sm flex items-center justify-center">
-          Login | Daftar
-        </Link>
+        {isLoggedIn ? (
+          <div className="flex items-center gap-6 text-brand-cream">
+            <Link href="/cart" className="hover:text-white transition-colors p-1 relative">
+              <ShoppingCart className="w-6 h-6" />
+              <span className="absolute top-0 right-0 w-2 h-2 bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] rounded-full" />
+            </Link>
+
+            <Link href="/profile" className="flex items-center space-x-2 group">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] text-brand-maroon font-extrabold flex items-center justify-center shadow-md border border-white/10 group-hover:scale-105 transition-transform">
+                {userData.profilePicture ? (
+                  <img src={userData.profilePicture} alt={userData.name} className="w-full h-full rounded-full object-cover" />
+                ) : (
+                  <span className="text-base tracking-wide leading-none translate-y-[3px]">{initial}</span>
+                )}
+              </div>
+            </Link>
+          </div>
+        ) : (
+          <Link href="/login" className="bg-gradient-to-r from-[#FFD1DC] to-[#FFCCB6] hover:opacity-90 hover:scale-105 text-brand-maroon px-6 py-2 rounded-full text-normal transition-all shadow-sm flex items-center justify-center">
+            Login | Daftar
+          </Link>
+        )}
       </div>
     </nav>
   );
