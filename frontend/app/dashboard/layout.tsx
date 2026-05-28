@@ -1,10 +1,15 @@
 "use client";
 
-import React, { useState, createContext, useContext } from "react";
+import React, { useState, useEffect, useRef, createContext, useContext } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building2, Users, CalendarCheck, FileSpreadsheet, Eye } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { 
+  LayoutDashboard, Building2, Users, CalendarCheck, 
+  FileSpreadsheet, Eye, User, LogOut 
+} from "lucide-react";
 
+// Hapus atau sesuaikan import ini jika belum ada authService di dashboard
+import { authService } from "@/src/services/authService"; 
 
 const RoleContext = createContext<"superadmin" | "owner">("owner");
 export const useDashboardRole = () => useContext(RoleContext);
@@ -12,7 +17,13 @@ export const useDashboardRole = () => useContext(RoleContext);
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<"superadmin" | "owner">("superadmin");
   const [isHovered, setIsHovered] = useState(false);
+  
   const pathname = usePathname();
+  const router = useRouter(); // Ditambahkan untuk navigasi logout
+
+  // State dan Ref untuk Dropdown Profile
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const menuItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -28,6 +39,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   });
 
   const initial = userData.name ? userData.name.charAt(0).toUpperCase() : "U";
+
+  // Efek untuk menutup dropdown saat klik di luar area dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Fungsi untuk handle logout
+  const handleLogout = async () => {
+    try {
+      // Panggil authService jika sudah terintegrasi
+      if (authService && authService.logout) {
+        await authService.logout();
+      }
+      setIsDropdownOpen(false);
+      router.push("/login");
+    } catch (error) {
+      console.error("Terjadi kesalahan saat logout:", error);
+    }
+  };
 
   return (
     <div className="bg-brand-rose/20 flex h-screen overflow-hidden">
@@ -49,7 +86,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ${isHovered ? "opacity-100 scale-100 max-w-xs visible" : "opacity-0 scale-95 max-w-0 overflow-hidden invisible pointer-events-none"}`}
           >
             <span className="text-brand-maroon text-h3 font-bold tracking-tight leading-none">MyTix</span>
-            <span className="text-brand-maroon text-xs  uppercase tracking-wider mt-1 whitespace-nowrap">Admin Console</span>
+            <span className="text-brand-maroon text-xs uppercase tracking-wider mt-1 whitespace-nowrap">Admin Console</span>
           </div>
         </div>
 
@@ -117,18 +154,47 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </span>
           </div>
 
-          <Link href="/profile" className="flex items-center space-x-2 group">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-r from-brand-dark to-brand-navy text-brand-cream font-extrabold flex items-center justify-center shadow-md border border-white/10 group-hover:scale-105 transition-transform">
-              {userData.profilePicture ? (
-                <img src={userData.profilePicture} alt={userData.name} className="w-full h-full rounded-full object-cover" />
-              ) : (
-                <span className="text-base tracking-wide leading-none translate-y-[3px]">{initial}</span>
-              )}
-            </div>
-          </Link>
+          {/* Dropdown Wrapper Pengganti Link Profile Lama */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              className="flex items-center space-x-2 group focus:outline-none"
+            >
+              <div className="w-9 h-9 rounded-full bg-gradient-to-r from-brand-dark to-brand-navy text-brand-cream font-extrabold flex items-center justify-center shadow-md border border-white/10 group-hover:scale-105 transition-transform">
+                {userData.profilePicture ? (
+                  <img src={userData.profilePicture} alt={userData.name} className="w-full h-full rounded-full object-cover" />
+                ) : (
+                  <span className="text-base tracking-wide leading-none translate-y-[3px]">{initial}</span>
+                )}
+              </div>
+            </button>
+
+            {/* Isi Dropdown */}
+            {isDropdownOpen && (
+              <div className="absolute right-0 mt-3 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 text-gray-800 flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                <Link
+                  href="/profile"
+                  className="px-4 py-2.5 text-sm hover:bg-gray-50 hover:text-brand-rose transition-colors flex items-center gap-3"
+                  onClick={() => setIsDropdownOpen(false)}
+                >
+                  <User className="w-4 h-4" />
+                  Profil Saya
+                </Link>
+                
+                <button
+                  onClick={handleLogout}
+                  className="px-4 py-2.5 text-sm hover:bg-red-50 hover:text-red-600 transition-colors text-left flex items-center gap-3 w-full"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Keluar
+                </button>
+              </div>
+            )}
+          </div>
         </header>
-        <div className="w-full h-2 bg-rose-400/70 blur-sm absolute top-16 left-0 z-100 pointer-events-none" />
-        {/* <main className="flex-1 overflow-y-auto z-10">{children}</main> */}
+        
+        <div className="w-full h-2 bg-rose-400/70 blur-sm absolute top-16 left-0 z-40ointer-events-none" />
+        
         <main className="flex-1 overflow-y-auto">
           {React.Children.map(children, (child) => (React.isValidElement(child) ? React.cloneElement(child, { role } as any) : child))}
         </main>
@@ -136,5 +202,3 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
   );
 }
-
-

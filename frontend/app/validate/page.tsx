@@ -1,5 +1,5 @@
 "use client";
-import { useValidate } from "@/src/services/useValidate";
+import { useValidate } from "@/src/hooks/useValidate";
 
 export default function ValidatePage() {
   const data = useValidate(); // Gunakan custom hook di sini

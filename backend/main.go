@@ -62,6 +62,7 @@ func main() {
 		routes.VenueRoutes(api)
 		routes.PaymentRoutes(api)
 		routes.CategoryRoutes(api)
+		routes.OwnerVenueRoutes(api)
 	}
 
 	router.Run()

@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+    "backend/dto"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -69,39 +70,60 @@ func SignUp(c *gin.Context) {
 }
 
 func Login(c *gin.Context) {
-    var body validators.LoginInput
+	var body validators.LoginInput
 
-    if err := c.ShouldBindJSON(&body); err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": utils.FormatValidationError(err)})
-        return
-    }
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": utils.FormatValidationError(err)})
+		return
+	}
 
-    // Cari user
-    var user models.User
-    if err := initializers.DB.Where("email = ?", body.Email).First(&user).Error; err != nil {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "Email atau password salah"})
-        return
-    }
+	// 1. Cari user DAN ambil relasi Role-nya menggunakan Preload
+	var user models.User
+	if err := initializers.DB.Preload("Role").Where("email = ?", body.Email).First(&user).Error; err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Email atau password salah"})
+		return
+	}
 
-    // Cek apakah user mendaftar lewat Google (tidak punya password)
-    if user.Password == "" && user.GoogleID != "" {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "Akun ini terdaftar via Google. Silakan login dengan Google."})
-        return
-    }
+	// Cek apakah user mendaftar lewat Google (tidak punya password)
+	if user.Password == "" && user.GoogleID != "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Akun ini terdaftar via Google. Silakan login dengan Google."})
+		return
+	}
 
-    // Verifikasi password
-    if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(body.Password)); err != nil {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "Email atau password salah"})
-        return
-    }
+	// Verifikasi password
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(body.Password)); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Email atau password salah"})
+		return
+	}
 
-    // GUNAKAN HELPER (Sama dengan Google Login)
-    if err := utils.GenerateTokensAndSetCookies(c, user); err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat sesi"})
-        return
-    }
+	// GUNAKAN HELPER (Sama dengan Google Login)
+	if err := utils.GenerateTokensAndSetCookies(c, user); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membuat sesi"})
+		return
+	}
 
-    c.JSON(http.StatusOK, gin.H{"message": "Login berhasil"})
+	// 2. Kirimkan pesan sukses beserta Role user (misal: "admin", "customer")
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Login berhasil",
+		"role":    user.Role.Name, 
+	})
+}
+
+func Logout(c *gin.Context) {
+	// Cek environment untuk parameter 'secure' pada cookie, sama seperti di RefreshToken
+	isProd := os.Getenv("APP_ENV") == "production"
+
+	// 1. Hapus cookie Access Token ("Authorization")
+	// Set value menjadi "" dan MaxAge menjadi -1 agar browser menghapusnya
+	c.SetCookie("Authorization", "", -1, "/", "", isProd, true)
+
+	// 2. Hapus cookie Refresh Token ("RefreshT")
+	c.SetCookie("RefreshT", "", -1, "/", "", isProd, true)
+
+	// 3. Kirim respons sukses
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Berhasil logout",
+	})
 }
 
 func Validate(c *gin.Context) {
@@ -187,4 +209,35 @@ func RefreshToken(c *gin.Context) {
     c.SetCookie("Authorization", newToken, accessExpInt*60, "/", "", isProd, true)
 
     c.JSON(http.StatusOK, gin.H{"message": "Token berhasil diperbarui"})
+}
+
+
+func GetMe(c *gin.Context) {
+	userContext, exists := c.Get("user")
+	
+	// JIKA TIDAK LOGIN: Kembalikan 200 OK dengan user = null
+	if !exists {
+		c.JSON(http.StatusOK, gin.H{
+			"user": nil,
+		})
+		return
+	}
+
+	// Lanjut seperti biasa jika ada user
+	user, ok := userContext.(models.User)
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"user": nil})
+		return
+	}
+
+	userResponse := dto.UserProfileResponse{
+        Id:             user.ID,
+		Name:           user.Name,
+		ProfilePicture: user.Avatar,
+	}
+
+	// JIKA LOGIN: Kembalikan data user
+	c.JSON(http.StatusOK, gin.H{
+		"user": userResponse,
+	})
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { authService } from "@/src/services/authService"; // Pastikan path ini benar
 import LoginForm from "../components/Auth/LoginForm";
 import RegForm from "../components/Auth/RegisterForm";
 import ResetForm from "../components/Auth/ResetForm";
@@ -8,6 +10,35 @@ import AuthCardLayout from "../components/Auth/CardLogin";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [isChecking, setIsChecking] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const userData = await authService.getProfile();
+        if (userData.user != null) {
+          // Jika sudah login, arahkan ke dashboard atau beranda
+          router.push("/");
+        }
+        setIsChecking(false);
+      } catch (error) {
+        // Jika gagal ambil profil, biarkan user tetap di halaman login
+        setIsChecking(false);
+      }
+    };
+
+    checkAuth();
+  }, [router]);
+
+  // Tampilkan loading sebentar selagi mengecek status login
+  if (isChecking) {
+    return (
+      <div className="w-full min-h-screen flex items-center justify-center bg-brand-pink-light/30">
+        <p>Memeriksa sesi...</p>
+      </div>
+    );
+  }
 
   if (mode === "login") {
     return (
@@ -17,7 +48,7 @@ export default function LoginPage() {
           setMode={setMode}
           dotIndex={1}
           leftTitle={"Selamat Datang\nKembali di LOKA"}
-          leftSubtitle="Masuk untuk melanjutkan pencarian ruang terbaik Anda. Dari gedung pertemuan hingga arena olahraga. Dari gedung pertemuan hingga arena olahraga, wujudkan setiap rencana Anda dengan akses reservasi  yang lebih mudah dan cepat."
+          leftSubtitle="Masuk untuk melanjutkan pencarian ruang terbaik Anda. Dari gedung pertemuan hingga arena olahraga, wujudkan setiap rencana Anda dengan akses reservasi yang lebih mudah dan cepat."
           rightTitle="Selamat Datang"
           rightSubtitle="Silakan masuk untuk melanjutkan sesi Anda."
         >
@@ -47,7 +78,6 @@ export default function LoginPage() {
           rightSubtitle="Lengkapi data diri Anda untuk memulai."
         >
           <RegForm />
-
         </AuthCardLayout>
       </div>
     );

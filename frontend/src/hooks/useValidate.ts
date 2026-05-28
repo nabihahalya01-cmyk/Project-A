@@ -21,14 +21,11 @@ export const useValidate = () => {
       try {
         const res = await apiFetch("/auth/validate");
 
-        if (res.ok) {
-          const data = await res.json();
+        if (res.user) {
+          const user = res.user;
           // PENTING: Menyimpan data user yang dikirim oleh backend Gin Anda
-          setUser(data.user); 
+          setUser(user);
           setMessage("✅ Login Berhasil! (Authorized)");
-        } else if (res.status === 401) {
-          setUser(null);
-          setMessage("❌ Unauthorized (401) - Silakan login terlebih dahulu.");
         } else {
           setUser(null);
           setMessage(`Gagal verifikasi. (Status: ${res.status})`);

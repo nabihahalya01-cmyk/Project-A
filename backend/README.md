@@ -2,6 +2,17 @@
 
 Panduan ini menjelaskan cara mengunduh Go, menginstal `compiledaemon`, dan menjalankan aplikasi backend di sistem lokal Anda.
 
+## Persiapan Database
+Sebelum menjalankan aplikasi, Anda wajib membuat database terlebih dahulu:
+
+Buka aplikasi pengelola database Anda (seperti MySQL Workbench, phpMyAdmin, atau via terminal).
+
+Buat database baru dengan nama db_a:
+```bash
+CREATE DATABASE db_a;
+```
+
+
 ## Prasyarat
 
 1. **Go** (Golang) harus terinstal di sistem Anda.
@@ -80,3 +91,10 @@ Untuk menjalankan aplikasi dengan `compiledaemon`, yang akan memantau perubahan 
 CompileDaemon -command="./backend.exe"
 ```
 Dengan perintah ini, setiap kali Anda melakukan perubahan pada file Go, `compiledaemon` akan mengkompilasi dan menjalankan kembali aplikasi secara otomatis.
+
+
+
+## Catatan Tambahan
+Pastikan konfigurasi database connection string di dalam file .env atau config file Anda sudah mengarah ke db_a.
+
+Jika aplikasi gagal terhubung ke database, pastikan layanan database (MySQL/PostgreSQL) Anda sedang berjalan.

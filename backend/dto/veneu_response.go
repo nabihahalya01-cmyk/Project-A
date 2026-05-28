@@ -42,6 +42,20 @@ type VenueCardResponse struct {
 	Brand    BrandMiniResponse    `json:"brand"`
 }
 
+type VenueOwnerResponse struct {
+	ID          uint    `json:"id"`
+	Name        string  `json:"name"`
+	Price       int     `json:"price"`
+	BookingType string  `json:"booking_type"`
+	Rating      float64 `json:"rating"`
+	Category    string  `json:"category"`
+	Status      string  `json:"status"`
+	Thumbnail   string  `json:"thumbnail"`
+	City        string  `json:"city"`    
+	District    string  `json:"district"`
+	Province    string  `json:"province"`
+}
+
 // ============================
 // Mini Responses
 // ============================

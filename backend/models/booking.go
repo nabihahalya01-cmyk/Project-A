@@ -23,11 +23,16 @@ type Booking struct {
 
 	// nullable sementara sebelum JWT/login
 	UserID *uint `gorm:"index" json:"user_id"`
-	User    User  `gorm:"foreignKey:UserID"`
+	User   User  `gorm:"foreignKey:UserID"`
 
 	VenueID uint `gorm:"not null;index" json:"venue_id"`
 
+	// logical court/business layer
 	CourtID uint `gorm:"not null;index" json:"court_id"`
+
+	// physical booking resource
+	// nullable untuk venue normal
+	SharedCourtID *uint `gorm:"index" json:"shared_court_id"`
 
 	// =====================================================
 	// JADWAL BOOKING
@@ -58,6 +63,7 @@ type Booking struct {
 	// =====================================================
 
 	Status string `gorm:"size:30;default:'PENDING'" json:"status"`
+	// HOLD
 	// PENDING
 	// CONFIRMED
 	// COMPLETED
@@ -80,6 +86,14 @@ type Booking struct {
 	// OVO
 	// DANA
 	// QRIS
+
+	// safer payment identifier
+	// example:
+	// BCA_VA
+	// BNI_VA
+	// QRIS
+	// OVO
+	PaymentMethodCode string `gorm:"size:100" json:"payment_method_code"`
 
 	PaymentProvider string `gorm:"size:50;default:'XENDIT'" json:"payment_provider"`
 
@@ -130,11 +144,21 @@ type BookingSlot struct {
 
 	BookingID uint `gorm:"not null;index" json:"booking_id"`
 
-	CourtID uint `gorm:"not null;uniqueIndex:idx_court_slot" json:"court_id"`
+	// venue normal
+	CourtID *uint `gorm:"index" json:"court_id"`
 
-	StartTime time.Time `gorm:"not null;uniqueIndex:idx_court_slot" json:"start_time"`
+	// shared venue physical resource
+	SharedCourtID *uint `gorm:"index" json:"shared_court_id"`
+
+	StartTime time.Time `gorm:"not null;index" json:"start_time"`
 
 	EndTime time.Time `gorm:"not null" json:"end_time"`
+
+	CreatedAt time.Time `json:"created_at"`
+
+	UpdatedAt time.Time `json:"updated_at"`
+
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // =====================================================
@@ -166,6 +190,9 @@ type BookingItem struct {
 	Quantity int `gorm:"default:1" json:"quantity"`
 
 	Subtotal float64 `gorm:"not null;default:0" json:"subtotal"`
+
+	// optional full snapshot
+	ItemSnapshotJSON string `gorm:"type:longtext" json:"item_snapshot_json"`
 }
 
 // =====================================================
@@ -177,13 +204,27 @@ type BookingRequest struct {
 
 	CourtID uint `json:"courtId"`
 
+	// optional
+	// used for shared venue
+	SharedCourtID *uint `json:"sharedCourtId"`
+
 	SelectedDate string `json:"selectedDate"`
 
-	SelectedSlots []string `json:"selectedSlots"`
+	SelectedSlots []SelectedSlotRequest `json:"selectedSlots"`
 
 	PaymentMethod string `json:"paymentMethod"`
 
 	SelectedAddons []SelectedAddonRequest `json:"selectedAddons"`
+}
+
+// =====================================================
+// SELECTED SLOT REQUEST
+// =====================================================
+
+type SelectedSlotRequest struct {
+	StartTime string `json:"startTime"`
+
+	EndTime string `json:"endTime"`
 }
 
 // =====================================================

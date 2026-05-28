@@ -63,6 +63,34 @@ func GetCategories(c *gin.Context) {
 	})
 }
 
+func GetTypeCategories(c *gin.Context) {
+	var typeCategories []models.TypeCategory
+
+	if err := initializers.DB.
+		Find(&typeCategories).Error; err != nil {
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "Gagal mengambil data tipe kategori",
+		})
+		return
+	}
+
+	var response []dto.TypeCategoryResponse
+
+	for _, typeCategory := range typeCategories {
+		response = append(response, dto.TypeCategoryResponse{
+			ID:   typeCategory.ID,
+			Name: typeCategory.Name,
+			Slug: typeCategory.Slug,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data":    response,
+		"message": "Berhasil mengambil data tipe kategori",
+	})
+}
+
 func CreateCategory(c *gin.Context) {
 
 	var body struct {

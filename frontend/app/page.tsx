@@ -3,14 +3,20 @@ import Kategori from "@/app/components/Categories";
 import Popular from "@/app/components/PopularVenues";
 import Call from "@/app/components/CallToAction";
 import Link from "next/link";
+
 import { Metadata } from "next";
+import { getCategories, getCategoryGroups } from "@/src/services/categoryService";
+import { getPopularVenues } from "@/src/services/venueService";
 
 export const metadata: Metadata = {
   title: "MyTix : Platform Venue Booking",
   description: "Temukan lapangan olahraga atau venue favoritmu dengan mudah.",
 };
 
-export default function Home() {
+export default async function Home() {
+  const categories = await getCategories();
+  const groups = await getCategoryGroups();
+  const popularVenues = await getPopularVenues();
   const points = [
     "Seluruh Venue yang ditampilkan telah terverifikasi.",
     "Pelayanan dan kualitas fokus utama kami.",
@@ -22,8 +28,8 @@ export default function Home() {
     <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
       <main className="w-full flex flex-col">
         <Hero />
-        <Kategori />
-        <Popular />
+        <Kategori categories={categories} groups={groups} />
+        <Popular venues={popularVenues} />
         <section className="w-full bg-background bg-opacity-10">
           <div className="content-container grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
             {/* Left Content */}

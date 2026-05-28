@@ -122,38 +122,59 @@ func CreateBooking(c *gin.Context) {
 		layout := "2006-01-02 15:04"
 
 		for _, slot := range req.SelectedSlots {
-			startAt, err := time.Parse(layout, req.SelectedDate+" "+strings.TrimSpace(slot))
+
+			startAt, err := time.Parse(
+				layout,
+				req.SelectedDate+" "+strings.TrimSpace(slot.StartTime),
+			)
+
 			if err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "Format jam mulai tidak valid"})
+				c.JSON(http.StatusBadRequest, gin.H{
+					"error": "Format jam mulai tidak valid",
+				})
 				return err
 			}
+
 			endAt := startAt.Add(time.Hour)
 
 			var existingSlot models.BookingSlot
+
 			err = tx.
 				Joins("JOIN bookings ON bookings.id = booking_slots.booking_id").
-				Where("bookings.court_id = ?", req.CourtID).
+				Where("booking_slots.court_id = ?", req.CourtID).
 				Where("bookings.schedule_date = ?", req.SelectedDate).
-				Where("bookings.status IN ?", []string{"PENDING", "PAID", "COMPLETED"}).
+				Where("bookings.status IN ?", []string{
+					"PENDING",
+					"CONFIRMED",
+					"COMPLETED",
+				}).
 				Where("booking_slots.start_time = ?", startAt).
 				First(&existingSlot).Error
 
 			if err == nil {
-				c.JSON(http.StatusConflict, gin.H{"error": "Slot " + slot + " sudah dibooking oleh pengguna lain."})
+
+				c.JSON(http.StatusConflict, gin.H{
+					"error": "Slot " + slot.StartTime + " sudah dibooking oleh pengguna lain.",
+				})
+
 				return errors.New("slot_conflict")
 			}
+
 			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengecek slot booking"})
+
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": "Gagal mengecek slot booking",
+				})
+
 				return err
 			}
 
 			bookingSlots = append(bookingSlots, models.BookingSlot{
-				CourtID:   req.CourtID,
+				CourtID:   &req.CourtID,
 				StartTime: startAt,
 				EndTime:   endAt,
 			})
 		}
-
 		// 5. CREATE BOOKING DI DALAM TRANSAKSI
 		externalID := fmt.Sprintf("BKG-%d", time.Now().UnixNano())
 		scheduleDate, _ := time.Parse("2006-01-02", req.SelectedDate)

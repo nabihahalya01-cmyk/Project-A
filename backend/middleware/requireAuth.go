@@ -50,7 +50,9 @@ func RequireAuth(c *gin.Context) {
 
 	// ambil user
 	var user models.User
-	result := initializers.DB.First(&user, claims.Subject)
+	result := initializers.DB.
+		Preload("Role").
+		First(&user, claims.Subject)
 
 	if result.Error != nil || user.ID == 0 {
 		c.AbortWithStatus(http.StatusUnauthorized)

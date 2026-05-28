@@ -10,9 +10,15 @@ import (
 type Venue struct {
 	ID uint `gorm:"primaryKey"`
 
+	BrandID uint
+	Brand   Brand `gorm:"foreignKey:BrandID"`
+
 	// FK ke Field
-	FieldID uint
-	Field   Field `gorm:"foreignKey:FieldID"`
+	FieldID *uint
+	Field   *Field `gorm:"foreignKey:FieldID"`
+
+	AddressID *uint
+    Address   *Address `gorm:"foreignKey:AddressID"`
 
 	CategoryID uint
 	Category   Category `gorm:"foreignKey:CategoryID"`
@@ -38,7 +44,7 @@ type Venue struct {
 	Description    string
 
 	GmapsLink *string
-	Status    string
+	Status string `gorm:"default:ACTIVE"`
 
 	// RELATIONS
 	Courts           []Court           `gorm:"foreignKey:VenueID"`
@@ -55,6 +61,7 @@ type Venue struct {
 	UpdatedAt time.Time
 	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
+
 type Address struct {
 	ID        uint     `gorm:"primaryKey"`
 	Province  string   `gorm:"size:100;not null"`
@@ -63,6 +70,10 @@ type Address struct {
 	Detail    string   `gorm:"type:text"`
 	Latitude  *float64 `gorm:"type:decimal(10,8)"` // Untuk fitur cari lapangan terdekat didapat jika gmaps link diisi
 	Longitude *float64 `gorm:"type:decimal(11,8)"` // Untuk fitur cari lapangan terdekat didapat jika gmaps link diisi
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
 type Court struct {
@@ -71,18 +82,45 @@ type Court struct {
 	VenueID uint
 	Venue   Venue `gorm:"foreignKey:VenueID"`
 
+	SharedCourtID *uint
+    SharedCourt *SharedCourt `gorm:"foreignKey:SharedCourtID"`
+
 	Name  string
 	Price int
-	Status string
+	Status string `gorm:"default:ACTIVE"`
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
+type SharedCourt struct {
+    ID uint `gorm:"primaryKey"`
+
+    FieldID uint
+    Field Field `gorm:"foreignKey:FieldID"`
+
+    Name string
+
+    Courts []Court `gorm:"foreignKey:SharedCourtID"`
+
+    OperationalTimes []OperationalTime `gorm:"foreignKey:SharedCourtID"`
+
+	Status string `gorm:"default:ACTIVE"`
+
+    CreatedAt time.Time
+    UpdatedAt time.Time
+    DeletedAt gorm.DeletedAt `gorm:"index"`
+}
+
 type OperationalTime struct {
 	ID        uint   `gorm:"primaryKey"`
-	VenueID   uint   `gorm:"not null;index"`
+	SharedCourtID *uint
+    SharedCourt *SharedCourt `gorm:"foreignKey:SharedCourtID"`
+
+    VenueID *uint
+    Venue *Venue `gorm:"foreignKey:VenueID"`
+
 	DayOfWeek int    `gorm:"not null"`
 	OpenTime  string `gorm:"size:10"`
 	CloseTime string `gorm:"size:10"`
@@ -115,6 +153,8 @@ type Field struct {
 	// RELATION
 	Venues []Venue `gorm:"foreignKey:FieldID"`
 
+	SharedCourts []SharedCourt `gorm:"foreignKey:FieldID"`
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt gorm.DeletedAt `gorm:"index"`
@@ -136,7 +176,7 @@ func (p *PhotoVenue) BeforeCreate(tx *gorm.DB) (err error) {
 
 // Hook di models/veneu.go
 func (c *Court) AfterSave(tx *gorm.DB) (err error) {
-	var minPrice float64
+	var minPrice int
 
 	// cari harga court termurah dalam venue yang sama
 	err = tx.Model(&Court{}).

@@ -25,31 +25,46 @@ var hariIndo = map[string]string{
 	"Saturday":  "Sabtu",
 }
 
-// helper logic untuk mencari slot kosong (dipisahkan agar bisa dipakai ulang)
-func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
+// helper logic untuk mencari slot kosong
+func calculateSlots(venueID uint, court models.Court, targetDate time.Time) []string {
 	var availableSlots []string
 
-	// ambil hari sebagai int
+	// Ambil hari sebagai int (0 = Sunday, 1 = Monday, dst)
 	dayOfWeek := int(targetDate.Weekday())
 
 	// 1. Ambil Jam Operasional
 	var opTime models.OperationalTime
+	opQuery := initializers.DB.Where("day_of_week = ?", dayOfWeek)
 
-	err := initializers.DB.
-		Where("venue_id = ? AND day_of_week = ?", venueID, dayOfWeek).
-		First(&opTime).Error
-	
+	// Cek apakah court ini bagian dari SharedCourt
+	if court.SharedCourtID != nil {
+		err := opQuery.Where("shared_court_id = ?", court.SharedCourtID).First(&opTime).Error
+		if err != nil {
+			// Fallback: Jika SharedCourt tidak punya jam spesifik, ambil dari Venue
+			err = initializers.DB.Where("day_of_week = ? AND venue_id = ?", dayOfWeek, venueID).First(&opTime).Error
+			if err != nil {
+				return availableSlots // Tidak ada jam operasional (Tutup)
+			}
+		}
+	} else {
+		// Jika bukan SharedCourt, langsung ambil dari Venue
+		err := opQuery.Where("venue_id = ?", venueID).First(&opTime).Error
+		if err != nil {
+			return availableSlots // Tidak ada jam operasional (Tutup)
+		}
+	}
+
 	if opTime.IsClosed {
 		return availableSlots
 	}
 
 	// 2. Ambil Booking
-	var bookings []models.Booking
+	var bookings []models.Booking // Pastikan model Booking sudah sesuai
 	initializers.DB.
 		Preload("BookingSlots").
 		Where(
 			"court_id = ? AND schedule_date = ? AND status IN ?",
-			courtID,
+			court.ID,
 			targetDate.Format("2006-01-02"),
 			[]string{"PENDING", "PAID", "COMPLETED"},
 		).
@@ -68,6 +83,10 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 		return availableSlots
 	}
 
+	// Atur Zona Waktu Server (Sangat Penting untuk Production)
+	loc, _ := time.LoadLocation("Asia/Jakarta") // Set ke WIB
+	now := time.Now().In(loc)
+
 	for t := openHour; t.Before(closeHour); t = t.Add(time.Hour) {
 		slotStr := t.Format("15:04")
 		isBooked := false
@@ -79,18 +98,23 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 					break
 				}
 			}
-
 			if isBooked {
 				break
 			}
 		}
 
-		// jika hari ini, skip jam yang sudah lewat
-		if targetDate.Format("2006-01-02") == time.Now().Format("2006-01-02") {
-			currentTime := time.Now().Format("15:04")
+		// Jika tanggal yang dicek adalah hari ini, hilangkan jam yang sudah lewat
+		if targetDate.Format("2006-01-02") == now.Format("2006-01-02") {
+			currentTime := now.Format("15:04")
 			if slotStr <= currentTime {
 				isBooked = true
 			}
+		}
+
+		// Jika target date di masa lalu, blokir semua slot
+		// (Opsional, tapi bagus untuk mencegah bug user memilih tanggal kemarin)
+		if targetDate.Before(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)) {
+			isBooked = true
 		}
 
 		if !isBooked {
@@ -98,61 +122,66 @@ func calculateSlots(venueID uint, courtID uint, targetDate time.Time) []string {
 		}
 	}
 
+	// Jika kosong kembalikan array kosong (bukan null)
+	if availableSlots == nil {
+		availableSlots = []string{}
+	}
+
 	return availableSlots
 }
 
-// GetAvailableSlots mencari jam yang kosong (Dipanggil saat user ganti tanggal/lapangan di Frontend)
+// GetAvailableSlots mencari jam yang kosong
 func GetAvailableSlots(c *gin.Context) {
-    slug := c.Param("slug")
-    courtID := c.Query("court_id")
-    dateStr := c.Query("date")
+	slug := c.Param("slug")
+	courtID := c.Query("court_id")
+	dateStr := c.Query("date")
 
-    parsedDate, err := time.Parse("2006-01-02", dateStr)
-    if err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{
-            "error": "Format tanggal salah, gunakan YYYY-MM-DD",
-        })
-        return
-    }
+	parsedDate, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Format tanggal salah, gunakan YYYY-MM-DD",
+		})
+		return
+	}
 
-    // cari venue dari slug
-    var venue models.Venue
-    err = initializers.DB.
-        Select("id").
-        Where("slug = ?", slug).
-        First(&venue).Error
+	// 1. Cari venue dari slug
+	var venue models.Venue
+	err = initializers.DB.
+		Select("id").
+		Where("slug = ?", slug).
+		First(&venue).Error
 
-    if err != nil {
-        c.JSON(http.StatusNotFound, gin.H{
-            "error": "Venue tidak ditemukan",
-        })
-        return
-    }
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"error": "Venue tidak ditemukan",
+		})
+		return
+	}
 
-    // cari court
-    var court models.Court
-    err = initializers.DB.
-        Select("id").
-        Where("id = ?", courtID).
-        First(&court).Error
+	// 2. Cari court DAN PASTIKAN court ini milik venue yang dicari
+	var court models.Court
+	err = initializers.DB.
+		Where("id = ? AND venue_id = ?", courtID, venue.ID).
+		First(&court).Error
 
-    if err != nil {
-        c.JSON(http.StatusNotFound, gin.H{
-            "error": "Court tidak ditemukan",
-        })
-        return
-    }
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"error": "Court tidak ditemukan atau bukan bagian dari venue ini",
+		})
+		return
+	}
 
-    slots := calculateSlots(
-        venue.ID,
-        court.ID,
-        parsedDate,
-    )
+	// 3. Panggil Helper dengan mengirimkan Struct Court utuh (BUKAN court.ID)
+	slots := calculateSlots(
+		venue.ID,
+		court, // <-- PERBAIKAN: Kirim 'court' utuh, bukan 'court.ID'
+		parsedDate,
+	)
 
-    c.JSON(http.StatusOK, gin.H{
-        "message": "Berhasil mengambil slot",
-        "data": slots,
-    })
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Berhasil mengambil slot",
+		"data":    slots,
+	})
 }
 
 // GetVenueDetail merespons dengan data lengkap untuk UI Detail Venue
@@ -163,8 +192,10 @@ func GetVenueDetail(c *gin.Context) {
 	var venue models.Venue
 
 	err := initializers.DB.
-		Preload("Field.Address").
-		Preload("Field.Brand").
+		Preload("Address").       // PERBAIKAN: Preload Address untuk Normal Venue
+		Preload("Brand").         // PERBAIKAN: Preload Brand untuk Normal Venue
+		Preload("Field.Address"). // Untuk Shared Venue
+		Preload("Field.Brand").   // Untuk Shared Venue
 		Preload("Category").
 		Preload("Category.Icon").
 		Preload("Photos", func(db *gorm.DB) *gorm.DB {
@@ -274,14 +305,14 @@ func GetVenueDetail(c *gin.Context) {
 
 		availableSlots := calculateSlots(
 			venue.ID,
-			court.ID,
+			court,
 			time.Now(),
 		)
 
 		courts = append(courts, dto.CourtDetailResponse{
 			ID:             court.ID,
 			Name:           court.Name,
-			Price: 			court.Price,
+			Price:          court.Price,
 			AvailableSlots: availableSlots,
 		})
 	}
@@ -328,13 +359,18 @@ func GetVenueDetail(c *gin.Context) {
 	}
 
 	// =========================
-	// Address
+	// Address & Brand (SAFE CHECK)
 	// =========================
 
 	address := dto.VenueAddressResponse{}
+	var activeBrand *models.Brand // Pointer untuk menyimpan brand yang aktif
 
-	if venue.Field.AddressID != 0 {
+	// Cek apakah ini Shared Venue (punya Field)
+	if venue.Field != nil {
+		// Set Brand dari Field
+		activeBrand = &venue.Field.Brand
 
+		// Set Address dari Field
 		latitude := 0.0
 		longitude := 0.0
 
@@ -347,23 +383,56 @@ func GetVenueDetail(c *gin.Context) {
 		}
 
 		address = dto.VenueAddressResponse{
-			Province: venue.Field.Address.Province,
+			Province:  venue.Field.Address.Province,
 			City:      venue.Field.Address.City,
 			District:  venue.Field.Address.District,
 			Address:   venue.Field.Address.Detail,
 			Latitude:  latitude,
 			Longitude: longitude,
 		}
+	} else {
+		// Jika ini Normal Venue (tidak punya Field)
+		// Set Brand dari Venue
+		activeBrand = &venue.Brand
+
+		// Set Address dari Venue
+		if venue.Address != nil {
+			latitude := 0.0
+			longitude := 0.0
+
+			if venue.Address.Latitude != nil {
+				latitude = *venue.Address.Latitude
+			}
+
+			if venue.Address.Longitude != nil {
+				longitude = *venue.Address.Longitude
+			}
+
+			address = dto.VenueAddressResponse{
+				Province:  venue.Address.Province,
+				City:      venue.Address.City,
+				District:  venue.Address.District,
+				Address:   venue.Address.Detail,
+				Latitude:  latitude,
+				Longitude: longitude,
+			}
+		}
 	}
 
 	// =========================
-	// Brand Logo
+	// Brand Logo Mapping
 	// =========================
 
 	brandLogo := ""
+	var brandID uint
+	var brandName string
 
-	if venue.Field.Brand.Logo != nil {
-		brandLogo = *venue.Field.Brand.Logo
+	if activeBrand != nil {
+		brandID = activeBrand.ID
+		brandName = activeBrand.Name
+		if activeBrand.Logo != nil {
+			brandLogo = *activeBrand.Logo
+		}
 	}
 
 	// =========================
@@ -375,8 +444,8 @@ func GetVenueDetail(c *gin.Context) {
 		Slug:             venue.Slug,
 		Name:             venue.Name,
 		Description:      venue.Description,
-		Rating: 		venue.Rating,
-		StartingPrice:	venue.Price,
+		Rating:           venue.Rating,
+		StartingPrice:    venue.Price,
 		BookingType:      venue.BookingType,
 		CapacityPeople:   venue.CapacityPeople,
 		Status:           venue.Status,
@@ -395,8 +464,8 @@ func GetVenueDetail(c *gin.Context) {
 		},
 
 		Brand: dto.BrandMiniResponse{
-			ID:   venue.Field.Brand.ID,
-			Name: venue.Field.Brand.Name,
+			ID:   brandID,
+			Name: brandName,
 			Logo: brandLogo,
 		},
 	}
@@ -406,6 +475,7 @@ func GetVenueDetail(c *gin.Context) {
 		"data":    response,
 	})
 }
+
 
 func GetVenueListings(c *gin.Context) {
 
@@ -439,8 +509,10 @@ func GetVenueListings(c *gin.Context) {
 
 	query := initializers.DB.
 		Model(&models.Venue{}).
-		Preload("Field.Address").
-		Preload("Field.Brand").
+		Preload("Address").       // Untuk Normal Venue
+		Preload("Field").         // Tambahan: Untuk Shared Venue
+		Preload("Field.Address"). // Tambahan: Preload Address di dalam Field
+		Preload("Brand").
 		Preload("Category.Icon").
 		Preload("Photos", func(db *gorm.DB) *gorm.DB {
 			return db.
@@ -448,59 +520,51 @@ func GetVenueListings(c *gin.Context) {
 				Order("sort_order ASC")
 		}).
 		Preload("OperationalTimes").
-		Where("status = ?", "active")
+		Where("venues.status = ?", "active")
 
 	// =========================
 	// FILTERS
 	// =========================
 
 	if search != "" {
-
 		query = query.Where(`
-			LOWER(name) LIKE ?
+			LOWER(venues.name) LIKE ?
 		`,
 			"%"+strings.ToLower(search)+"%",
 		)
 	}
 
-	if city != "" {
+	// Flag untuk mencegah duplikasi Raw JOIN jika city & district diisi bersamaan
+	addressJoined := false
 
-		query = query.Joins(`
-			JOIN addresses
-			ON addresses.id = venues.address_id
-		`).Where(`
-			LOWER(addresses.city) = ?
-		`,
-			strings.ToLower(city),
-		)
+	if city != "" {
+		if !addressJoined {
+			// PERBAIKAN JOIN: Ambil address_id dari venues ATAU fields menggunakan COALESCE
+			query = query.
+				Joins("LEFT JOIN fields ON fields.id = venues.field_id").
+				Joins("JOIN addresses ON addresses.id = COALESCE(venues.address_id, fields.address_id)")
+			addressJoined = true
+		}
+		query = query.Where("LOWER(addresses.city) = ?", strings.ToLower(city))
 	}
 
 	if district != "" {
-
-		query = query.Joins(`
-			JOIN addresses
-			ON addresses.id = venues.address_id
-		`).Where(`
-			LOWER(addresses.district) = ?
-		`,
-			strings.ToLower(district),
-		)
+		if !addressJoined {
+			// PERBAIKAN JOIN: Ambil address_id dari venues ATAU fields menggunakan COALESCE
+			query = query.
+				Joins("LEFT JOIN fields ON fields.id = venues.field_id").
+				Joins("JOIN addresses ON addresses.id = COALESCE(venues.address_id, fields.address_id)")
+			addressJoined = true
+		}
+		query = query.Where("LOWER(addresses.district) = ?", strings.ToLower(district))
 	}
 
 	if category != "" {
-
-		query = query.Where(
-			"category = ?",
-			category,
-		)
+		query = query.Where("category = ?", category)
 	}
 
 	if categoryID != "" {
-
-		query = query.Where(
-			"category_id = ?",
-			categoryID,
-		)
+		query = query.Where("venues.category_id = ?", categoryID)
 	}
 
 	// =========================
@@ -508,24 +572,19 @@ func GetVenueListings(c *gin.Context) {
 	// =========================
 
 	switch sort {
-
 	case "rating":
-		query = query.Order("rating DESC")
-
+		query = query.Order("venues.rating DESC")
 	case "lowest_price":
-		query = query.Order("price ASC")
-
+		query = query.Order("venues.price ASC")
 	case "highest_price":
-		query = query.Order("price DESC")
-
+		query = query.Order("venues.price DESC")
 	case "newest":
-		query = query.Order("created_at DESC")
-
+		query = query.Order("venues.created_at DESC")
 	default:
 		query = query.
-			Order("is_featured DESC").
-			Order("popular_score DESC").
-			Order("rating DESC")
+			Order("venues.is_featured DESC").
+			Order("venues.popular_score DESC").
+			Order("venues.rating DESC")
 	}
 
 	// =========================
@@ -533,7 +592,6 @@ func GetVenueListings(c *gin.Context) {
 	// =========================
 
 	var total int64
-
 	query.Count(&total)
 
 	// =========================
@@ -546,11 +604,9 @@ func GetVenueListings(c *gin.Context) {
 		Find(&venues).Error
 
 	if err != nil {
-
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "Gagal mengambil venue",
 		})
-
 		return
 	}
 
@@ -563,24 +619,34 @@ func GetVenueListings(c *gin.Context) {
 	for _, venue := range venues {
 
 		thumbnail := ""
-
 		if len(venue.Photos) > 0 {
 			thumbnail = venue.Photos[0].Link
 		}
 
 		openTime := ""
 		closeTime := ""
-
 		if len(venue.OperationalTimes) > 0 {
-
 			openTime = venue.OperationalTimes[0].OpenTime
 			closeTime = venue.OperationalTimes[0].CloseTime
 		}
 
 		brandLogo := ""
+		if venue.Brand.Logo != nil {
+			brandLogo = *venue.Brand.Logo
+		}
 
-		if venue.Field.Brand.Logo != nil {
-			brandLogo = *venue.Field.Brand.Logo
+		// PERBAIKAN: Safe check untuk Normal & Shared Venue
+		cityName := ""
+		districtName := ""
+
+		// 1. Prioritaskan cek Shared Venue (Address ada di dalam Field)
+		if venue.Field != nil {
+			cityName = venue.Field.Address.City
+			districtName = venue.Field.Address.District
+		} else if venue.Address != nil {
+			// 2. Jika bukan Shared, ambil dari Normal Venue (Address langsung di Venue)
+			cityName = venue.Address.City
+			districtName = venue.Address.District
 		}
 
 		response = append(response, dto.VenueCardResponse{
@@ -588,11 +654,11 @@ func GetVenueListings(c *gin.Context) {
 			Slug:           venue.Slug,
 			Name:           venue.Name,
 			Thumbnail:      thumbnail,
-			Rating: venue.Rating,
-			StartingPrice: venue.Price,
+			Rating:         venue.Rating,
+			StartingPrice:  venue.Price,
 			PriceUnit:      venue.BookingType,
-			City:           venue.Field.Address.City,
-			District:       venue.Field.Address.District,
+			City:           cityName,     // Nilai sudah di-handle dengan aman
+			District:       districtName, // Nilai sudah di-handle dengan aman
 			CapacityPeople: venue.CapacityPeople,
 			IsAvailable:    true,
 			OpenTime:       openTime,
@@ -604,21 +670,23 @@ func GetVenueListings(c *gin.Context) {
 			},
 
 			Brand: dto.BrandMiniResponse{
-				ID:   venue.Field.Brand.ID,
-				Name: venue.Field.Brand.Name,
+				ID:   venue.Brand.ID,
+				Name: venue.Brand.Name,
 				Logo: brandLogo,
 			},
 		})
 	}
 
+	if response == nil {
+		response = []dto.VenueCardResponse{}
+	}
+
 	// =========================
 	// RESPONSE
 	// =========================
-
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Berhasil mengambil venue",
 		"data":    response,
-
 		"meta": gin.H{
 			"page":      page,
 			"limit":     limit,
@@ -633,6 +701,9 @@ func GetPopularVenues(c *gin.Context) {
 	var venues []models.Venue
 
 	err := initializers.DB.
+		Preload("Category").
+		Preload("Address").
+		Preload("Field").
 		Preload("Field.Address").
 		Preload("Photos", func(db *gorm.DB) *gorm.DB {
 			return db.
@@ -663,16 +734,36 @@ func GetPopularVenues(c *gin.Context) {
 			photo = venue.Photos[0].Link
 		}
 
+		// =====================================================
+		// SUPPORT NORMAL & SHARED VENUE
+		// =====================================================
+
+		city := ""
+		district := ""
+
+		// SHARED VENUE
+		if venue.Field != nil {
+
+			city = venue.Field.Address.City
+			district = venue.Field.Address.District
+
+		} else if venue.Address != nil {
+			// NORMAL VENUE
+
+			city = venue.Address.City
+			district = venue.Address.District
+		}
+
 		response = append(response, dto.PopularVenueResponse{
-			ID:       venue.ID,
-			Name:     venue.Name,
-			Price:    venue.Price,
-			Rating:   venue.Rating,
-			BookingType: venue.BookingType,
-			City:     venue.Field.Address.City,
-			District: venue.Field.Address.District,
-			Photo:    photo,
-			Slug:     venue.Slug,
+			ID:           venue.ID,
+			Name:         venue.Name,
+			Price:        venue.Price,
+			Rating:       venue.Rating,
+			BookingType:  venue.BookingType,
+			City:         city,
+			District:     district,
+			Photo:        photo,
+			Slug:         venue.Slug,
 			Category: dto.CategoryMiniResponse{
 				ID:   venue.Category.ID,
 				Name: venue.Category.Name,

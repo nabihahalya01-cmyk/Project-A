@@ -9,7 +9,8 @@ import {
 import * as LucideIcons from "lucide-react";
 
 import { apiFetch } from "@/src/services/apiService"; 
-import { useValidate } from "@/src/services/useValidate";
+import { authService } from "@/src/services/authService"; // <-- IMPORT authService
+import { UserProfile } from "@/src/types/user"; // <-- IMPORT tipe data (sesuaikan path-nya jika perlu)
 
 interface IconType {
   name?: string; 
@@ -51,9 +52,8 @@ export default function VenueDetailPage() {
   const router = useRouter();
   const venueSlug = params.slug;
 
-  // PERBAIKAN 2: Panggil hook auth. 
-  // 'user' akan bernilai data user jika sudah login, atau 'null' jika belum login.
-  const { user } = useValidate(); 
+  // PERBAIKAN 1: Ganti useValidate dengan state lokal untuk user
+  const [user, setUser] = useState<UserProfile | null>(null);
 
   const [venue, setVenue] = useState<VenueData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,16 +71,32 @@ export default function VenueDetailPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod | null>(null);
 
+  // PERBAIKAN 2: Fetch Profile menggunakan authService
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const data = await authService.getProfile();
+        if (data && data.user) {
+          setUser(data.user);
+        } else {
+          setUser(null);
+        }
+      } catch (err) {
+        setUser(null); // Jika error (token expired/belum login), pastikan user null
+      }
+    };
+    fetchUser();
+  }, []);
+
   // Fetch Payment Methods
   useEffect(() => {
     const fetchPaymentMethods = async () => {
       try {
         const response = await apiFetch(`/payment-methods`);
-        if (response.ok) {
-          const json = await response.json();
-          setPaymentMethods(json.data || []);
-          if (json.data && json.data.length > 0) {
-            setSelectedPayment(json.data[0]); 
+        if (response.data) {
+          setPaymentMethods(response.data || []);
+          if (response.data && response.data.length > 0) {
+            setSelectedPayment(response.data[0]); 
           }
         }
       } catch (err) {
@@ -96,13 +112,12 @@ export default function VenueDetailPage() {
     const fetchVenueDetail = async () => {
       try {
         const response = await apiFetch(`/venues/${venueSlug}`);
-        
-        if (!response.ok) {
+
+        if (response.error) {
           throw new Error("Gagal mengambil data lapangan");
         }
 
-        const json = await response.json();
-        const data: VenueData = json.data || json; 
+        const data: VenueData = response.data; 
 
         setVenue(data);
         
@@ -137,9 +152,8 @@ export default function VenueDetailPage() {
           `/venues/${venueSlug}/slots?court_id=${selectedCourt.id}&date=${selectedDate}`
         );
         
-        if (response.ok) {
-          const json = await response.json();
-          setAvailableSlots(json.data || []);
+        if (response.data) {
+          setAvailableSlots(response.data || []);
         } else {
           setAvailableSlots([]);
         }
@@ -187,7 +201,6 @@ export default function VenueDetailPage() {
     if (selectedPayment.fee_type === 'FLAT') {
       xenditFee = selectedPayment.fee_amount;
     } else if (selectedPayment.fee_type === 'PERCENTAGE') {
-      // PERBAIKAN 3: Proteksi jika nilai persentase dikirim dalam bentuk puluhan (misal: 2 artinya 2%, bukan 200%)
       const rate = selectedPayment.fee_amount > 1 ? selectedPayment.fee_amount / 100 : selectedPayment.fee_amount;
       const totalWithFee = subTotal / (1 - rate);
       xenditFee = totalWithFee - subTotal;
@@ -222,32 +235,27 @@ export default function VenueDetailPage() {
         }),
       });
 
-      const json = await response.json();
+      // apiFetch kita (dengan versi interceptor baru) langsung mereturn data (json)
+      // bukan object response dari fetch API murni, jadi ubah logikanya:
+      
+      const json = response; // Karena apiFetch mereturn await response.json()
 
-      // Penanganan khusus untuk status 403 (Pending Booking)
-      if (response.status === 403) {
-        alert(json.error || "Anda memiliki transaksi yang belum selesai.");
-        router.push(`/payment/${json.booking_id}`);
-        return;
-      }
-
-      // Penanganan token kedaluwarsa
-      if (response.status === 401) {
-        router.push(`/login?redirect=/venue/${venueSlug}`);
-        return;
-      }
-
-      // Penanganan error umum lainnya
-      if (!response.ok) {
-        throw new Error(json.error || "Gagal membuat booking");
-      }
-
-      // Jika sukses
+      // Jika berhasil (apiFetch tidak melempar error)
       const bookingId = json.data.booking_id;
       router.push(`/payment/${bookingId}`);
 
     } catch (err: any) {
-      // Menangani error dari throw new Error atau masalah koneksi
+      // Menangani error dari interceptor apiFetch
+      if (err.message.includes("403") || err.booking_id) {
+         alert(err.message || "Anda memiliki transaksi yang belum selesai.");
+         if (err.booking_id) router.push(`/payment/${err.booking_id}`);
+         return;
+      }
+      if (err.message.includes("Sesi habis") || err.message.includes("401")) {
+         router.push(`/login?redirect=/venues/${venueSlug}`);
+         return;
+      }
+
       alert(err.message || "Terjadi kesalahan saat memproses booking");
     } finally {
       setIsProcessingBooking(false);
