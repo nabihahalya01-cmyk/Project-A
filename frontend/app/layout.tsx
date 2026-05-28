@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+"use client";
+
 import { Josefin_Sans } from "next/font/google";
+import { usePathname } from "next/navigation";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
 import "./globals.css";
@@ -10,22 +12,19 @@ const josefinSans = Josefin_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
-export const metadata: Metadata = {
-  title: "MyTix : Platform Venue Booking",
-  description: "Temukan lapangan olahraga atau venue favoritmu dengan mudah.",
-};
-
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = usePathname();
+  const isDashboard = pathname?.startsWith("/dashboard");
   return (
     <html lang="id" suppressHydrationWarning className={`${josefinSans.variable} h-full antialiased`}>
       <body suppressHydrationWarning className="min-h-full flex flex-col">
-        <Navbar />
+        {!isDashboard && <Navbar />}
         {children}
-        <Footer />
+        {!isDashboard && <Footer />}
       </body>
     </html>
   );

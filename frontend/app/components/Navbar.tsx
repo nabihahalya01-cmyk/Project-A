@@ -39,7 +39,7 @@ export default function Navbar() {
       <div className="content-container !py-0 h-full flex items-center justify-between">
         <Link href="/" className="h-full py-2 flex items-center">
           <div className="relative h-full w-32 md:w-40">
-            <Image src="/logo MyTix.svg" alt="Logo MyTix LOKA" fill className="object-contain object-left" priority />
+            <Image src="/logo MyTix.svg" alt="Logo MyTix" fill className="object-contain object-left" priority />
           </div>
         </Link>
 

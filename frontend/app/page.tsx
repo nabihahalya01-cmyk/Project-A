@@ -3,6 +3,12 @@ import Kategori from "@/app/components/Categories";
 import Popular from "@/app/components/PopularVenues";
 import Call from "@/app/components/CallToAction";
 import Link from "next/link";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "MyTix : Platform Venue Booking",
+  description: "Temukan lapangan olahraga atau venue favoritmu dengan mudah.",
+};
 
 export default function Home() {
   const points = [
