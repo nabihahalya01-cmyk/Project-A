@@ -1,8 +1,9 @@
 "use client";
+
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/src/services/apiService";
 
-// Definisikan interface User untuk TypeScript (Opsional tapi direkomendasikan)
 interface UserData {
   id: number;
   name: string;
@@ -14,7 +15,7 @@ interface UserData {
 export const useValidate = () => {
   const [user, setUser] = useState<UserData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState("Memverifikasi sesi...");
+  const router = useRouter();
 
   useEffect(() => {
     const checkUser = async () => {
@@ -22,25 +23,22 @@ export const useValidate = () => {
         const res = await apiFetch("/auth/validate");
 
         if (res.user) {
-          const user = res.user;
-          // PENTING: Menyimpan data user yang dikirim oleh backend Gin Anda
-          setUser(user);
-          setMessage("✅ Login Berhasil! (Authorized)");
+          setUser(res.user);
+          router.push("/venues");
         } else {
           setUser(null);
-          setMessage(`Gagal verifikasi. (Status: ${res.status})`);
+          router.push("/login?error=unauthorized");
         }
       } catch (error) {
         setUser(null);
-        setMessage("⚠️ Terjadi kesalahan jaringan. Gagal menghubungi server.");
+        router.push("/login?error=network_error");
       } finally {
         setIsLoading(false);
       }
     };
 
     checkUser();
-  }, []);
+  }, [router]);
 
-  // Sekarang hook mengembalikan objek lengkap
-  return { user, isLoading, message };
+  return { user, isLoading };
 };

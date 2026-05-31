@@ -11,7 +11,7 @@ var GoogleOauthConfig *oauth2.Config
 
 func InitGoogleConfig() {
 	GoogleOauthConfig = &oauth2.Config{
-		RedirectURL: "http://localhost:8088/auth/google/callback",
+		RedirectURL: "http://localhost:8088/api/auth/google/callback",
 		ClientID: os.Getenv("GOOGLE_CLIENT_ID"),
 		ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		Scopes: []string{

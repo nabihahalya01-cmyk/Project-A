@@ -1,16 +1,13 @@
 "use client";
+
 import { useValidate } from "@/src/hooks/useValidate";
 
 export default function ValidatePage() {
-  const data = useValidate(); // Gunakan custom hook di sini
+  useValidate();
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
-      <div className="p-8 bg-white border border-gray-200 rounded-xl shadow-sm text-center">
-        <h1 className="text-xl font-semibold text-gray-800">
-          {data.message}
-        </h1>
-      </div>
+    <div className="flex flex-col items-center justify-center min-h-screen bg-stone-50">
+      <div className="w-10 h-10 border-4 border-stone-200 border-t-pink-600 rounded-full animate-spin"></div>
     </div>
   );
 }

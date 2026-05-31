@@ -78,6 +78,7 @@ func GoogleCallback(c *gin.Context) {
 			Name:         googleUser.Name,
 			GoogleID:     googleUser.ID,
 			RefreshToken: googleToken.RefreshToken, // Disimpan ke DB
+			RoleID:       5,
 		}
 
 		if err := initializers.DB.Create(&user).Error; err != nil {
